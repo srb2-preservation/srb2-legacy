@@ -6558,7 +6558,7 @@ static void M_ReadSavegameInfo(UINT32 slot)
 			savegameinfo[slot].botskin = 0;
 		CHECKPOS
 		(void)READUINT8(save_p);
-		savegameinfo[slot].botcolor = skins[savegameinfo[slot].skinnum].prefcolor; // bot color
+		savegameinfo[slot].botcolor = savegameinfo[slot].botskin ? skins[savegameinfo[slot].botskin-1].prefcolor : 0; // bot color
 	}
 	else
 		savegameinfo[slot].botskin = 0;

@@ -101,7 +101,7 @@ static inline void P_UnArchivePlayer(void)
 		if (savedata.botskin-1 >= numskins)
 			savedata.botskin = 0;
 		(void)READUINT8(save_p);
-		savedata.botcolor = skins[savedata.botskin].prefcolor;
+		savedata.botcolor = savedata.botskin ? skins[savedata.botskin-1].prefcolor : 0;
 	}
 	else
 		savedata.botskin = 0;
