@@ -58,6 +58,10 @@ extern boolean st_overlay; // sb overlay on or off when fullscreen
 extern INT32 st_palette; // 0 is default, any others are special palettes.
 extern INT32 st_translucency;
 
+// TAS HUD: the thrust P_3dMovement added to each player's momentum this tic,
+// before the top speed cap and friction. Only the HUD reads these.
+extern fixed_t st_thrustx[MAXPLAYERS], st_thrusty[MAXPLAYERS];
+
 extern lumpnum_t st_borderpatchnum;
 // patches, also used in intermission
 extern patch_t *tallnum[10];

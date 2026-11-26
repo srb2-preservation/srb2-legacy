@@ -4890,6 +4890,10 @@ static void P_3dMovement(player_t *player)
 		}
 	}
 
+	// for the TAS HUD only; the game never reads these
+	st_thrustx[player-players] = totalthrust.x;
+	st_thrusty[player-players] = totalthrust.y;
+
 	player->mo->momx += totalthrust.x;
 	player->mo->momy += totalthrust.y;
 
@@ -9006,6 +9010,9 @@ void P_PlayerThink(player_t *player)
 	if (!player->mo)
 		I_Error("p_playerthink: players[%s].mo == NULL", sizeu1(playeri));
 #endif
+
+	// TAS HUD: no thrust this tic unless P_3dMovement adds some
+	st_thrustx[playeri] = st_thrusty[playeri] = 0;
 
 	// todo: Figure out what is actually causing these problems in the first place...
 	if ((player->health <= 0 || player->mo->health <= 0) && player->playerstate == PST_LIVE) //you should be DEAD!

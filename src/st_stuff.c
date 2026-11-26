@@ -652,6 +652,9 @@ static void ST_SpindashRevs(player_t *player, INT32 *revs, INT32 *full)
 	*full = (most > least) ? (most - least) / unit : 0;
 }
 
+// TAS HUD: the thrust P_3dMovement added this tic (see st_stuff.h)
+fixed_t st_thrustx[MAXPLAYERS], st_thrusty[MAXPLAYERS];
+
 static void ST_drawInfo(void)
 {
 	INT32 height = 170, h = 8, lowh;
@@ -754,6 +757,12 @@ static void ST_drawInfo(void)
 		// XYZ Momentum
 #ifdef XYZMOM
 		V_DrawDebugLine(va("\n"));
+		{
+			const size_t pi = (size_t)(stplyr - players);
+			V_DrawDebugLine(va("Thrust: %s  ", ST_FixedStr(R_PointToDist2(0, 0, st_thrustx[pi], st_thrusty[pi]))));
+			V_DrawDebugLine(va("Y Thrust: %s  ", ST_FixedStr(st_thrusty[pi])));
+			V_DrawDebugLine(va("X Thrust: %s  ", ST_FixedStr(st_thrustx[pi])));
+		}
 		V_DrawDebugLine(va("Z Momentum: %s  ", ST_FixedStr(stplyr->mo->momz)));
 		V_DrawDebugLine(va("Y Momentum: %s  ", ST_FixedStr(stplyr->rmomy)));
 		V_DrawDebugLine(va("X Momentum: %s  ", ST_FixedStr(stplyr->rmomx)));
