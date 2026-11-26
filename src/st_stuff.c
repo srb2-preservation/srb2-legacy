@@ -673,7 +673,7 @@ static void ST_drawInfo(void)
 	if (!(maptol & TOL_NIGHTS))
 	{
 		const fixed_t angle = AngleFixed(stplyr->mo->angle);
-		V_DrawDebugLine(va("Speed: %5d  ", stplyr->speed>>FRACBITS));
+		V_DrawDebugLine(va("Speed: %5d  ", R_PointToDist2(0, 0, stplyr->rmomx, stplyr->rmomy)>>FRACBITS));
 		V_DrawDebugLine(va("%3d.%04d  ", FixedInt(angle), (FixedRem(angle, FRACUNIT)*10000)>>FRACBITS));
 		V_DrawDebugLine(va("Angle: %08X  ", stplyr->mo->angle));
 		V_DrawDebugLine(va("Z Pos: %5d  ", stplyr->mo->z>>FRACBITS));
