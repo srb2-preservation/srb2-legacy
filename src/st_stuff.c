@@ -620,16 +620,46 @@ static void ST_drawDebugInfo(void)
 #define XYZMOM
 //#define DISABLE
 
+// A 16.16 fixed point value in map units to 4 decimal places, rounded, with
+// the sign kept for values between -1 and 0. Several can be used in one va():
+// each call gets its own buffer, up to 8 at a time.
+static const char *ST_FixedStr(fixed_t value)
+{
+	static char buf[8][16];
+	static UINT8 next = 0;
+	char *s = buf[next++ & 7];
+	const UINT32 mag = (value < 0) ? (UINT32)0 - (UINT32)value : (UINT32)value;
+	const UINT64 tenths = (((UINT64)mag * 10000) + (FRACUNIT/2)) >> FRACBITS;
+
+	snprintf(s, sizeof buf[0], "%s%u.%04u", (value < 0) ? "-" : "",
+		(unsigned)(tenths / 10000), (unsigned)(tenths % 10000));
+	return s;
+}
+
+// Spindash charge goes up 1.0 (times scale) for every tic Spin is held, from
+// the character's least charge to its most, so a rev is a tic of charge.
+// 2.1 starts a spindash at 1.0 for its first tic, below the least: 0 revs.
+static void ST_SpindashRevs(player_t *player, INT32 *revs, INT32 *full)
+{
+	const fixed_t unit = FixedMul(FRACUNIT, player->mo->scale);
+	const fixed_t least = FixedMul(player->mindash, player->mo->scale);
+	const fixed_t most = FixedMul(player->maxdash, player->mo->scale);
+
+	*revs = *full = 0;
+	if (!(player->pflags & PF_STARTDASH) || unit <= 0)
+		return;
+	*revs = (player->dashspeed > least) ? (player->dashspeed - least) / unit : 0;
+	*full = (most > least) ? (most - least) / unit : 0;
+}
+
 static void ST_drawInfo(void)
 {
-	INT32 height = 170, h = 8, w = 18, lowh;
-	fixed_t textscale = FRACUNIT/2;
+	INT32 height = 170, h = 8, lowh;
 	player_t *tails = &players[consoleplayer+1];
 
 #define VFLAGS V_MONOSPACE|V_SNAPTOTOP|V_SNAPTORIGHT
 
 	h /= 2;
-	w /= 2;
 	lowh = 0;
 
 #define V_DrawDebugLine(str) if (lowh && (height > lowh))\
@@ -645,26 +675,26 @@ static void ST_drawInfo(void)
 #ifdef MAXRINGS
 	V_DrawDebugLine(va("Rings: %4d/%4d  ", stplyr->health-1, nummaprings));
 	V_DrawDebugLine(va("\n"));
-#elif MAXRINGS2L
+#elif defined(MAXRINGS2L)
 	V_DrawDebugLine(va(" /%4d  ", nummaprings));
-	V_DrawDebugLine(va("Rings:  %4d  ", stplyr->rings-1));
+	V_DrawDebugLine(va("Rings:  %4d  ", stplyr->health-1));
 	V_DrawDebugLine(va("\n"));
 #endif
 
 	// If Sonic & Tails
 	if (tails->mo)
 	{
-		fixed_t distToSonic = P_AproxDistance(stplyr->mo->x - tails->mo->x, stplyr->mo->y - tails->mo->y);
+		fixed_t distToSonic = R_PointToDist2(tails->mo->x, tails->mo->y, stplyr->mo->x, stplyr->mo->y);
 		angle_t angleTowardsSonic = R_PointToAngle2(tails->mo->x, tails->mo->y, stplyr->mo->x, stplyr->mo->y);
 		fixed_t angleToSonicDeg = AngleFixed(angleTowardsSonic);
 		fixed_t facingAngleDeg = AngleFixed(tails->mo->angle);
-		V_DrawDebugLine(va("Tails Z Pos: %5d  ", tails->mo->z>>FRACBITS));
-		V_DrawDebugLine(va("Tails Y Pos: %5d  ", tails->mo->y>>FRACBITS));
-		V_DrawDebugLine(va("Tails X Pos: %5d  ", tails->mo->x>>FRACBITS));
-		V_DrawDebugLine(va("Distance to Sonic: %5d  ", distToSonic>>FRACBITS));
-		V_DrawDebugLine(va("%3d.%04d  ", FixedInt(angleToSonicDeg), (FixedRem(angleToSonicDeg, FRACUNIT)*10000)>>FRACBITS));
+		V_DrawDebugLine(va("Tails Z Pos: %s  ", ST_FixedStr(tails->mo->z)));
+		V_DrawDebugLine(va("Tails Y Pos: %s  ", ST_FixedStr(tails->mo->y)));
+		V_DrawDebugLine(va("Tails X Pos: %s  ", ST_FixedStr(tails->mo->x)));
+		V_DrawDebugLine(va("Distance to Sonic: %s  ", ST_FixedStr(distToSonic)));
+		V_DrawDebugLine(va("%s  ", ST_FixedStr(angleToSonicDeg)));
 		V_DrawDebugLine(va("Angle towards Sonic: %08X  ", angleTowardsSonic));
-		V_DrawDebugLine(va("%3d.%04d  ", FixedInt(facingAngleDeg), (FixedRem(facingAngleDeg, FRACUNIT)*10000)>>FRACBITS));
+		V_DrawDebugLine(va("%s  ", ST_FixedStr(facingAngleDeg)));
 		V_DrawDebugLine(va("Facing Angle: %08X  ", tails->mo->angle));
 		V_DrawDebugLine(va("\n"));
 	}
@@ -673,13 +703,13 @@ static void ST_drawInfo(void)
 	if (!(maptol & TOL_NIGHTS))
 	{
 		const fixed_t angle = AngleFixed(stplyr->mo->angle);
-		V_DrawDebugLine(va("Speed: %5d  ", R_PointToDist2(0, 0, stplyr->rmomx, stplyr->rmomy)>>FRACBITS));
-		V_DrawDebugLine(va("%3d.%04d  ", FixedInt(angle), (FixedRem(angle, FRACUNIT)*10000)>>FRACBITS));
+		V_DrawDebugLine(va("Speed: %s  ", ST_FixedStr(R_PointToDist2(0, 0, stplyr->rmomx, stplyr->rmomy))));
+		V_DrawDebugLine(va("%s  ", ST_FixedStr(angle)));
 		V_DrawDebugLine(va("Angle: %08X  ", stplyr->mo->angle));
-		V_DrawDebugLine(va("Z Pos: %5d  ", stplyr->mo->z>>FRACBITS));
+		V_DrawDebugLine(va("Z Pos: %s  ", ST_FixedStr(stplyr->mo->z)));
 #ifdef XYPOS
-		V_DrawDebugLine(va("Y Pos: %5d  ", stplyr->mo->y>>FRACBITS));
-		V_DrawDebugLine(va("X Pos: %5d  ", stplyr->mo->x>>FRACBITS));
+		V_DrawDebugLine(va("Y Pos: %s  ", ST_FixedStr(stplyr->mo->y)));
+		V_DrawDebugLine(va("X Pos: %s  ", ST_FixedStr(stplyr->mo->x)));
 #endif
 
 		// Space Timer
@@ -695,25 +725,23 @@ static void ST_drawInfo(void)
 		}
 
 		// Spindash Revs
-		if (stplyr->maxdash != stplyr->mindash)
 		{
-			INT16 spinrevs = (6*(stplyr->dashspeed - stplyr->mindash))/(stplyr->maxdash - stplyr->mindash)+1;
-			if (spinrevs > 0)
+			INT32 revs, full;
+			ST_SpindashRevs(stplyr, &revs, &full);
+			if (revs > 0)
 			{
-				V_DrawDebugLine(va("Spindash Revs: %5d  ", spinrevs));
+				V_DrawDebugLine(va("Spindash Revs: %d/%d  ", revs, full));
 			}
 		}
 
 		// Tails Spindash Revs
 		if (tails->mo)
 		{
-			if (tails->maxdash != tails->mindash)
+			INT32 revs, full;
+			ST_SpindashRevs(tails, &revs, &full);
+			if (revs > 0)
 			{
-				INT16 tailsspinrevs = (6*(tails->dashspeed - tails->mindash))/(tails->maxdash - tails->mindash)+1;
-				if (tailsspinrevs > 0)
-				{
-					V_DrawDebugLine(va("Tails Spindash Revs: %5d  ", tailsspinrevs));
-				}
+				V_DrawDebugLine(va("Tails Spindash Revs: %d/%d  ", revs, full));
 			}
 		}
 
@@ -726,9 +754,9 @@ static void ST_drawInfo(void)
 		// XYZ Momentum
 #ifdef XYZMOM
 		V_DrawDebugLine(va("\n"));
-		V_DrawDebugLine(va("Z Momentum: %5d  ", stplyr->mo->momz>>FRACBITS));
-		V_DrawDebugLine(va("Y Momentum: %5d  ", stplyr->rmomy>>FRACBITS));
-		V_DrawDebugLine(va("X Momentum: %5d  ", stplyr->rmomx>>FRACBITS));
+		V_DrawDebugLine(va("Z Momentum: %s  ", ST_FixedStr(stplyr->mo->momz)));
+		V_DrawDebugLine(va("Y Momentum: %s  ", ST_FixedStr(stplyr->rmomy)));
+		V_DrawDebugLine(va("X Momentum: %s  ", ST_FixedStr(stplyr->rmomx)));
 #endif
 
 		// Boss info
@@ -751,23 +779,23 @@ static void ST_drawInfo(void)
 
 		// Platform momentum
 		V_DrawDebugLine(va("\n"));
-		if (stplyr->mo->pmomz>>FRACBITS != 0)
+		if (stplyr->mo->pmomz != 0)
 		{
-			V_DrawDebugLine(va("Platform Z Momentum: %5d  ", stplyr->mo->pmomz>>FRACBITS));
+			V_DrawDebugLine(va("Platform Z Momentum: %s  ", ST_FixedStr(stplyr->mo->pmomz)));
 		}
-		if (stplyr->cmomy>>FRACBITS != 0)
+		if (stplyr->cmomy != 0)
 		{
-			V_DrawDebugLine(va("Conveyor Y Momentum: %5d  ", stplyr->cmomy>>FRACBITS));
+			V_DrawDebugLine(va("Conveyor Y Momentum: %s  ", ST_FixedStr(stplyr->cmomy)));
 		}
-		if (stplyr->cmomx>>FRACBITS != 0)
+		if (stplyr->cmomx != 0)
 		{
-			V_DrawDebugLine(va("Conveyor X Momentum: %5d  ", stplyr->cmomx>>FRACBITS));
+			V_DrawDebugLine(va("Conveyor X Momentum: %s  ", ST_FixedStr(stplyr->cmomx)));
 		}
 
 		// Ceiling and Floor Z Positions
 #ifdef CEILINGFLOORZ
-		V_DrawDebugLine(va("Floor Z Pos: %5d  ", stplyr->mo->floorz>>FRACBITS));
-		V_DrawDebugLine(va("Ceiling Z Pos: %5d  ", stplyr->mo->ceilingz>>FRACBITS));
+		V_DrawDebugLine(va("Floor Z Pos: %s  ", ST_FixedStr(stplyr->mo->floorz)));
+		V_DrawDebugLine(va("Ceiling Z Pos: %s  ", ST_FixedStr(stplyr->mo->ceilingz)));
 #endif
 
 	}
@@ -775,9 +803,9 @@ static void ST_drawInfo(void)
 	else
 	{
 		V_DrawDebugLine(va("\n"));
-		V_DrawDebugLine(va("Z SPEED: %6d  ", stplyr->mo->momz>>FRACBITS));
-		V_DrawDebugLine(va("Y SPEED: %6d  ", stplyr->mo->momy>>FRACBITS));
-		V_DrawDebugLine(va("X SPEED: %6d  ", stplyr->mo->momx>>FRACBITS));
+		V_DrawDebugLine(va("Z SPEED: %s  ", ST_FixedStr(stplyr->mo->momz)));
+		V_DrawDebugLine(va("Y SPEED: %s  ", ST_FixedStr(stplyr->mo->momy)));
+		V_DrawDebugLine(va("X SPEED: %s  ", ST_FixedStr(stplyr->mo->momx)));
 		V_DrawDebugLine(va("A Req: %6d  ", mapheaderinfo[gamemap-1]->grades[stplyr->mare].grade[4]));
 		V_DrawDebugLine(va("End total: %6d  ", (stplyr->marescore + (stplyr->health-1) * 50)));
 		V_DrawDebugLine(va("End bonus: %6d  ", (stplyr->health-1) * 50));
