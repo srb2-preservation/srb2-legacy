@@ -21,6 +21,15 @@ jobs:
         distribution: 'temurin'
         cache: gradle
 
+    - name: Download game assets
+      if: ${{ github.ref == 'refs/heads/master' }}
+      run: |
+        git clone https://codeberg.org/srb2-preservation/assets.git -b legacy assets/installer
+        cd assets/installer
+        git lfs pull
+        echo -e "Downloaded assets: \n\n$(git lfs ls-files)"
+        cp *.srb *.dta *.pk3 ../../android/app/bundled-assets/
+
     - name: Build with Gradle
       run: cd android && ./gradlew build
 

@@ -40,6 +40,8 @@ android {
     }
     sourceSets.main {
         jniLibs.srcDir 'libs'
+        // Game data to package with the APK (see bundled-assets/README)
+        assets.srcDir 'bundled-assets'
     }
 
     externalNativeBuild {

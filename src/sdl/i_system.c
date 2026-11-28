@@ -2354,6 +2354,142 @@ static const char *searchWad(const char *searchDir)
 }
 #endif
 
+#if defined(__ANDROID__)
+// Game data that can be packaged inside the APK's assets folder.
+static const char *bundledAssets[] = {
+	WADKEYWORD1,
+	"zones.dta",
+	"player.dta",
+	"rings.dta",
+	"patch.dta",
+	"legacy.pk3",
+	"music.dta",
+	NULL
+};
+
+#define BUNDLEDASSETSFOLDER "bundled"
+#define BUNDLEDASSETSSTAMP ".stamp"
+
+static boolean copyBundledAsset(const char *name, const char *dest)
+{
+	SDL_IOStream *in, *out;
+	char tmp[1024];
+	static Uint8 buf[1<<20];
+	size_t got;
+	boolean ok = true;
+
+	// Relative paths are read from the APK's assets
+	in = SDL_IOFromFile(name, "rb");
+	if (!in)
+	{
+		// Not in this APK, so don't keep a copy from an older one
+		SDL_RemovePath(dest);
+		return true;
+	}
+
+	snprintf(tmp, sizeof(tmp), "%s.tmp", dest);
+	out = SDL_IOFromFile(tmp, "wb");
+	if (!out)
+	{
+		SDL_CloseIO(in);
+		return false;
+	}
+
+	while ((got = SDL_ReadIO(in, buf, sizeof(buf))) > 0)
+	{
+		if (SDL_WriteIO(out, buf, got) != got)
+		{
+			ok = false;
+			break;
+		}
+	}
+	if (SDL_GetIOStatus(in) == SDL_IO_STATUS_ERROR)
+		ok = false;
+
+	SDL_CloseIO(in);
+	if (!SDL_CloseIO(out))
+		ok = false;
+
+	if (ok)
+		ok = SDL_RenamePath(tmp, dest);
+	if (!ok)
+		SDL_RemovePath(tmp);
+	return ok;
+}
+
+/**	\brief	Copy game data packaged in the APK to internal storage,
+		since WAD files have to be opened as regular files.
+		This is only done once per build.
+
+	\return	path to the copied data, or NULL if the APK has none
+*/
+static const char *extractBundledAssets(void)
+{
+	static char dir[1024];
+	char stamppath[1024], path[1024];
+	char stamp[256], oldstamp[256] = "";
+	const char *internal;
+	SDL_IOStream *io;
+	size_t i;
+
+	// Is the game data packaged at all?
+	io = SDL_IOFromFile(WADKEYWORD1, "rb");
+	if (!io)
+		return NULL;
+	SDL_CloseIO(io);
+
+	internal = SDL_GetAndroidInternalStoragePath();
+	if (!internal)
+		return NULL;
+
+	// Use a subfolder, because SDL_IOFromFile checks
+	// the root of internal storage before the APK's assets
+	snprintf(dir, sizeof(dir), "%s" PATHSEP BUNDLEDASSETSFOLDER, internal);
+	snprintf(stamppath, sizeof(stamppath), "%s" PATHSEP BUNDLEDASSETSSTAMP, dir);
+	snprintf(stamp, sizeof(stamp), "%s %s %s %s", compbranch, comprevision, compdate, comptime);
+
+	io = SDL_IOFromFile(stamppath, "rb");
+	if (io)
+	{
+		size_t len = SDL_ReadIO(io, oldstamp, sizeof(oldstamp) - 1);
+		oldstamp[len] = '\0';
+		SDL_CloseIO(io);
+	}
+
+	if (!strcmp(stamp, oldstamp) && isWadPathOk(dir))
+		return dir;
+
+	I_OutputMsg(",Copying packaged game data to %s...", dir);
+
+	SDL_RemovePath(stamppath);
+	if (!SDL_CreateDirectory(dir))
+	{
+		I_OutputMsg(" failed: %s", SDL_GetError());
+		return NULL;
+	}
+
+	for (i = 0; bundledAssets[i]; i++)
+	{
+		snprintf(path, sizeof(path), "%s" PATHSEP "%s", dir, bundledAssets[i]);
+		if (!copyBundledAsset(bundledAssets[i], path))
+		{
+			I_OutputMsg(" failed on %s: %s", bundledAssets[i], SDL_GetError());
+			return NULL;
+		}
+	}
+
+	io = SDL_IOFromFile(stamppath, "wb");
+	if (io)
+	{
+		SDL_WriteIO(io, stamp, strlen(stamp));
+		SDL_CloseIO(io);
+	}
+
+	I_OutputMsg(" done");
+	return dir;
+}
+#endif
+
 /**	\brief go through all possible paths and look for srb2.srb
 
   \return path to srb2.srb if any
@@ -2413,7 +2549,7 @@ static const char *locateWad(void)
 	WadPath = I_SharedStorageLocation();
 	if (WadPath)
 	{
-		I_OutputMsg("Shared storage: %s", WadPath);
+		I_OutputMsg(",Shared storage: %s", WadPath);
 		strcpy(returnWadPath, WadPath);
 		if (isWadPathOk(returnWadPath))
 			return returnWadPath;
@@ -2423,20 +2559,35 @@ static const char *locateWad(void)
 	WadPath = JNI_RemovableStoragePath();
 	if (WadPath)
 	{
-		I_OutputMsg("Removable storage: %s", WadPath);
+		I_OutputMsg(",Removable storage: %s", WadPath);
 		strcpy(returnWadPath, WadPath);
 		if (isWadPathOk(returnWadPath))
 			return returnWadPath;
 	}
 
-	// Access app-specific storage last
-	// This will always return the path, even if isWadPathOk would fail.
+	// Access app-specific storage
 	WadPath = I_AppStorageLocation();
 	if (WadPath)
 	{
-		I_OutputMsg("App-specific storage: %s", WadPath);
+		I_OutputMsg(",App-specific storage: %s", WadPath);
+		strcpy(returnWadPath, WadPath);
+		if (isWadPathOk(returnWadPath))
+			return returnWadPath;
+	}
+
+	// Use the game data packaged in the APK, if there is any
+	WadPath = extractBundledAssets();
+	if (WadPath)
+	{
+		I_OutputMsg(",Packaged data: %s", WadPath);
 		return WadPath;
 	}
+
+	// Fall back to app-specific storage
+	// This will always return the path, even if isWadPathOk would fail.
+	WadPath = I_AppStorageLocation();
+	if (WadPath)
+		return WadPath;
 #endif
 
 #ifdef DEFAULTDIR

@@ -30,7 +30,8 @@ Based off [bitten2up/Kart-Public/android](https://github.com/bitten2up/Kart-Publ
 - [x] Non-hardcoded CMake
      - Paths to libraries are hardcoded on Android, but non-Android builds are untouched.
 - [x] SAF support
-- [ ] Prepackaged assets
+- [x] Prepackaged assets
+     - CI builds from `master` include the game data; other branches don't. Put the data in `android/app/bundled-assets` to package it yourself.
 - [x] Distributable build
 - [x] Merge into next
 - [x] 16 KB page size support
