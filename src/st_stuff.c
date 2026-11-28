@@ -36,6 +36,7 @@
 
 // item finder
 #include "m_cond.h"
+#include "st_tastraj.h" // SRB2 TAS Build
 
 #ifdef HWRENDER
 #include "hardware/hw_main.h"
@@ -2175,6 +2176,9 @@ static void ST_doItemFinderIconsAndSound(void)
 //
 static void ST_overlayDrawer(void)
 {
+	// SRB2 TAS Build: under the rest of the HUD
+	ST_DrawTASTrajectory();
+
 	//hu_showscores = auto hide score/time/rings when tab rankings are shown
 	if (!(hu_showscores && (netgame || multiplayer)))
 	{

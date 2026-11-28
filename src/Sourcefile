@@ -18,6 +18,7 @@ hu_stuff.c
 i_time.c
 y_inter.c
 st_stuff.c
+st_tastraj.c
 m_aatree.c
 m_anigif.c
 m_argv.c

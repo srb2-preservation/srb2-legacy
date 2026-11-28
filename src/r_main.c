@@ -21,6 +21,7 @@
 #include "r_sky.h"
 #include "hu_stuff.h"
 #include "st_stuff.h"
+#include "st_tastraj.h" // SRB2 TAS Build
 #include "p_local.h"
 #include "keys.h"
 #include "i_video.h"
@@ -1678,6 +1679,7 @@ void R_RenderPlayerView(player_t *player)
 	}
 
 	R_SetupFrame(player, skybox);
+	ST_TASTrajSaveView(player); // SRB2 TAS Build
 	skyVisible = false;
 	framecount++;
 	validcount++;

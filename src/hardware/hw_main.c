@@ -44,6 +44,7 @@
 #include "hw_clip.h"
 #endif
 #include "../r_fps.h"
+#include "../st_tastraj.h" // SRB2 TAS Build
 #define R_FAKEFLOORS
 
 // ==========================================================================
@@ -5923,6 +5924,7 @@ void HWR_RenderPlayerView(INT32 viewnumber, player_t *player)
 
 	// note: sets viewangle, viewx, viewy, viewz
 	R_SetupFrame(player, false); // This can stay false because it is only used to set viewsky in r_main.c, which isn't used here
+	ST_TASTrajSaveView(player); // SRB2 TAS Build
 
 	// copy view cam position for local use
 	dup_viewx = viewx;

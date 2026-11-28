@@ -53,6 +53,7 @@
 #include "m_anigif.h"
 #include "md5.h"
 #include "m_perfstats.h"
+#include "st_tastraj.h" // SRB2 TAS Build
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -698,6 +699,8 @@ void D_RegisterClientCommands(void)
 	CV_RegisterVar(&cv_itemfinder);
 	CV_RegisterVar(&cv_showinput);
 	CV_RegisterVar(&cv_showinputjoy);
+	CV_RegisterVar(&cv_tastrajectory); // SRB2 TAS Build
+	CV_RegisterVar(&cv_tastrajectorytics);
 
 	// time attack ghost options are also saved to config
 	CV_RegisterVar(&cv_ghost_bestscore);
