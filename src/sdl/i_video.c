@@ -1278,6 +1278,14 @@ static bool Impl_CreateContext(void)
 	{
 		if (!renderer)
 		{
+#ifdef __EMSCRIPTEN__
+			// A canvas only ever gets one kind of context, so if SDL's renderer took a WebGL one,
+			// the SDL GPU renderer couldn't use WebGPU on it afterwards (and the other way around).
+			// SDL's renderer is made with SDL GPU too, then, unless the browser has no WebGPU.
+			if (!usesoftrenderer)
+				renderer = SDL_CreateRenderer(window, "gpu");
+			if (!renderer)
+#endif
 			renderer = SDL_CreateRenderer(window, usesoftrenderer ? SDL_SOFTWARE_RENDERER : NULL);
 			if (renderer && !usesoftrenderer)
 				SDL_SetRenderVSync(renderer, cv_vidwait.value ? 1 : 0);
