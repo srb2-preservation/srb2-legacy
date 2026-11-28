@@ -304,7 +304,7 @@ menu_t OP_VideoOptionsDef, OP_VideoModeDef, OP_ColorOptionsDef;
 menu_t OP_ResolutionDef;
 #endif // NATIVESCREENRES
 #ifdef HWRENDER
-static void M_OpenGLOptionsMenu(void);
+static void M_OpenGLOptionsMenu(INT32 choice);
 menu_t OP_OpenGLOptionsDef;
 #endif
 menu_t OP_SoundOptionsDef;
@@ -2138,8 +2138,9 @@ menu_t OP_MonitorToggleDef =
 };
 
 #ifdef HWRENDER
-static void M_OpenGLOptionsMenu(void)
+static void M_OpenGLOptionsMenu(INT32 choice)
 {
+	(void)choice;
 	// these are the options of every hardware renderer, not only OpenGL
 	if (HWRENDERING)
 		M_SetupNextMenu(&OP_OpenGLOptionsDef);
