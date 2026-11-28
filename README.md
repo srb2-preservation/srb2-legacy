@@ -25,8 +25,10 @@ Nightly builds can be obtained below
 - [iOS](https://nightly.link/srb2-preservation/srb2-legacy/workflows/ios/next)
 
 ## Interact
+- Join the [srb2-preservation Discord server](https://discord.gg/2bakGxA5DY)
 - Join the [srb2-preservation Matrix space](https://matrix.to/#/#srb2-preservation:merrycorps.xyz)
-- Join the [srb2-preservation Discord server (Git updates only) ](https://discord.gg/2bakGxA5DY)
+
+[![Discord](https://img.shields.io/discord/1121578975030947880?logo=discord)](https://discord.gg/2bakGxA5DY)
 
 ## Disclaimer
 Sonic Team Junior is in no way affiliated with SEGA or Sonic Team. We do not claim ownership of any of SEGA's intellectual property used in SRB2.
