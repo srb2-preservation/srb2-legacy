@@ -9,10 +9,11 @@
 /// \file  gen.c
 /// \brief Precompiles the game's shaders for the SDL GPU renderer
 ///
-/// Writes spirv.c (Vulkan), msl.c (Metal) and dxil.c (Direct3D 12) in
+/// Writes spirv.c (Vulkan), msl.c (Metal), dxil.c (Direct3D 12) and wgsl.c (WebGPU) in
 /// src/hardware/r_sdlgpu/precompiled, which are kept in the repository so that
 /// building the game doesn't need any shader tools. The Direct3D 12 file
-/// needs Microsoft's DXC, so it is made separately (see the Makefile).
+/// needs Microsoft's DXC, and the WebGPU one naga (naga-cli, from wgpu), so
+/// they are made separately (see the Makefile).
 /// Run this again (see the Makefile next to this file) whenever the shaders in
 /// src/hardware/hw_shaders.h or the translation in gpu_glsl.c change.
 ///
@@ -140,6 +141,8 @@ static size_t numprograms;
 static const char *dxc = NULL;
 // whether MSL is made
 static int msl = 0;
+// what naga to use to make WGSL, if any
+static const char *naga = NULL;
 static const char *workdir = NULL;
 
 static void *ReadFile(const char *path, size_t *size)
@@ -214,6 +217,43 @@ static void *CompileHLSL(const char *hlsl, gpu_stage_t stage, const char *name, 
 	}
 
 	return dxil;
+}
+
+// SPIR-V to WGSL, with naga
+static void *TranslateWGSL(const void *spirv, size_t spirvsize, const char *name, size_t *size)
+{
+	char source[1024], output[1024], command[4096];
+	FILE *out;
+	char *wgsl;
+
+	snprintf(source, sizeof (source), "%s/shader.spv", workdir);
+	snprintf(output, sizeof (output), "%s/shader.wgsl", workdir);
+
+	out = fopen(source, "wb");
+	if (!out || fwrite(spirv, 1, spirvsize, out) != spirvsize)
+	{
+		perror(source);
+		return NULL;
+	}
+	fclose(out);
+	remove(output);
+
+	snprintf(command, sizeof (command), "\"%s\" \"%s\" \"%s\"", naga, source, output);
+	if (system(command) != 0)
+	{
+		fprintf(stderr, "%s: naga failed\n", name);
+		return NULL;
+	}
+
+	wgsl = ReadFile(output, size);
+	if (!wgsl || !*size)
+	{
+		fprintf(stderr, "%s: naga wrote nothing\n", name);
+		free(wgsl);
+		return NULL;
+	}
+	(*size)++; // the terminator is kept, but not counted
+	return wgsl;
 }
 
 // Makes a shader in another format out of SPIR-V
@@ -299,6 +339,37 @@ static int AddProgram(const char *name, unsigned mask, const char *vertex, const
 		}
 	}
 
+	// WebGPU's are translated from GLSL of their own (see GPU_TRANSLATE_WEBGPU)
+	if (naga)
+	{
+		if (!GPU_TranslateGLSLEx(vertex, fragment, GPU_TRANSLATE_WEBGPU, &translated[0], &translated[1], error, sizeof (error)))
+		{
+			fprintf(stderr, "%s (%x), WebGPU: %s\n", name, mask, error);
+			return 0;
+		}
+		for (stage = 0; stage < 2; stage++)
+		{
+			size_t size, wgslsize;
+			void *wgsl;
+			void *spirv = GPU_CompileGLSL(translated[stage], stage ? GPU_STAGE_FRAGMENT : GPU_STAGE_VERTEX, name, &size, &log);
+			if (!spirv)
+			{
+				fprintf(stderr, "%s (%x), WebGPU %s shader:\n%s\n%s\n", name, mask, stage ? "fragment" : "vertex", log ? log : "no compiler", translated[stage]);
+				return 0;
+			}
+			free(log);
+			wgsl = TranslateWGSL(spirv, size, name, &wgslsize);
+			free(spirv);
+			if (!wgsl)
+			{
+				fprintf(stderr, "%s (%x), WebGPU %s shader\n", name, mask, stage ? "fragment" : "vertex");
+				return 0;
+			}
+			free(translated[stage]);
+			program->blob[GPU_SHADERFORMAT_WGSL][stage] = AddBlob(wgsl, wgslsize);
+		}
+	}
+
 	numprograms++;
 	return 1;
 }
@@ -306,6 +377,7 @@ static int AddProgram(const char *name, unsigned mask, const char *vertex, const
 static const char *const format_names[GPU_NUMSHADERFORMATS] =
 {
 	"GPU_SHADERFORMAT_SPIRV", "GPU_SHADERFORMAT_MSL", "GPU_SHADERFORMAT_METALLIB", "GPU_SHADERFORMAT_DXIL", "GPU_SHADERFORMAT_DXBC",
+	"GPU_SHADERFORMAT_WGSL",
 };
 
 // Writes the shaders of some formats to a C file
@@ -361,8 +433,8 @@ static int WriteFile(const char *path, const char *array, const gpu_shaderformat
 		for (i = 0; i < numprograms; i++)
 		{
 			const size_t vs = programs[i].blob[formats[f]][0], fs = programs[i].blob[formats[f]][1];
-			// Metal's text is given without its terminator
-			const char *size = (formats[f] == GPU_SHADERFORMAT_MSL) ? " - 1" : "";
+			// Metal's and WebGPU's text is given without its terminator
+			const char *size = (formats[f] == GPU_SHADERFORMAT_MSL || formats[f] == GPU_SHADERFORMAT_WGSL) ? " - 1" : "";
 			if (vs == NOBLOB || fs == NOBLOB)
 				continue;
 			fprintf(out, "\t{0x%016llxULL, %s, shader_%u, sizeof (shader_%u)%s, shader_%u, sizeof (shader_%u)%s}, // %s\n",
@@ -392,10 +464,11 @@ static void Usage(const char *self)
 {
 	fprintf(stderr,
 		"usage:\n"
-		"  %s [--spirv <spirv.c>] [--msl <msl.c>] [--dxil <dxc> <dxil.c>]\n"
-		"      compiles the game's shaders to SPIR-V (Vulkan), MSL (Metal) and DXIL (Direct3D 12),\n"
-		"      the last with DXC; \"--dxil none\" writes an empty file\n"
-		"  %s --translate <vertex shader> <fragment shader>\n"
+		"  %s [--spirv <spirv.c>] [--msl <msl.c>] [--dxil <dxc> <dxil.c>] [--wgsl <naga> <wgsl.c>]\n"
+		"      compiles the game's shaders to SPIR-V (Vulkan), MSL (Metal), DXIL (Direct3D 12)\n"
+		"      and WGSL (WebGPU), the third with DXC and the last with naga;\n"
+		"      \"--dxil none\" writes an empty file\n"
+		"  %s --translate[-webgpu] <vertex shader> <fragment shader>\n"
 		"      prints a GLSL shader pair as it is given to the compiler\n"
 		"  %s --cross <msl|hlsl> <vertex shader> <fragment shader>\n"
 		"      prints a GLSL shader pair translated for Metal or Direct3D 12\n"
@@ -411,7 +484,7 @@ int main(int argc, char **argv)
 	int arg;
 	unsigned mask;
 
-	if ((argc == 4 && !strcmp(argv[1], "--translate"))
+	if ((argc == 4 && (!strcmp(argv[1], "--translate") || !strcmp(argv[1], "--translate-webgpu")))
 		|| (argc == 5 && !strcmp(argv[1], "--cross"))
 		|| (argc == 6 && !strcmp(argv[1], "--compile")))
 	{
@@ -421,12 +494,13 @@ int main(int argc, char **argv)
 		for (i = 0; i < 2; i++)
 			if (!(sources[i] = ReadSource(argv[first + i])))
 				return 1;
-		if (!GPU_TranslateGLSL(sources[0], sources[1], &translated[0], &translated[1], error, sizeof (error)))
+		if (!GPU_TranslateGLSLEx(sources[0], sources[1], !strcmp(argv[1], "--translate-webgpu") ? GPU_TRANSLATE_WEBGPU : 0,
+			&translated[0], &translated[1], error, sizeof (error)))
 		{
 			fprintf(stderr, "%s\n", error);
 			return 1;
 		}
-		if (!strcmp(argv[1], "--translate"))
+		if (!strncmp(argv[1], "--translate", 11))
 		{
 			printf("%s\n// ---------- fragment ----------\n%s", translated[0], translated[1]);
 			return 0;
@@ -473,6 +547,11 @@ int main(int argc, char **argv)
 				dxc = argv[arg];
 			outputs[GPU_SHADERFORMAT_DXIL] = argv[++arg];
 		}
+		else if (!strcmp(argv[arg], "--wgsl") && arg + 2 < argc)
+		{
+			naga = argv[++arg];
+			outputs[GPU_SHADERFORMAT_WGSL] = argv[++arg];
+		}
 		else
 		{
 			Usage(argv[0]);
@@ -486,7 +565,7 @@ int main(int argc, char **argv)
 	}
 	msl = outputs[GPU_SHADERFORMAT_MSL] != NULL;
 
-	if (dxc)
+	if (dxc || naga)
 	{
 		static char dir[] = "/tmp/sdlgpu-shaders-XXXXXX";
 		workdir = getenv("SDLGPU_SHADERS_TMP");
@@ -506,7 +585,7 @@ int main(int argc, char **argv)
 	}
 
 	// "--dxil none" alone compiles nothing
-	if (outputs[GPU_SHADERFORMAT_SPIRV] || msl || dxc)
+	if (outputs[GPU_SHADERFORMAT_SPIRV] || msl || dxc || naga)
 	{
 		for (i = 0; i < sizeof (game_shaders) / sizeof (*game_shaders); i++)
 			for (mask = 0; mask < (1u << NUMDEFINES); mask++)
@@ -536,6 +615,7 @@ int main(int argc, char **argv)
 			{NULL, NULL}, // METALLIB
 			{"gpu_precompiled_dxil", "DXIL, for Direct3D 12"},
 			{NULL, NULL}, // DXBC
+			{"gpu_precompiled_wgsl", "WGSL, for WebGPU"},
 		};
 		const gpu_shaderformat_t format = (gpu_shaderformat_t)i;
 		if (outputs[i] && !WriteFile(outputs[i], files[i].array, &format, 1, files[i].what))

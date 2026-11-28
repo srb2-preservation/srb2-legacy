@@ -763,7 +763,7 @@ static void Translate_Body(translator_t *t, const char *src)
 	"#define srb2_ModelViewProjectionMatrix (srb2_ProjectionMatrix * srb2_ModelViewMatrix)\n" \
 	"#define srb2_NormalMatrix mat3(srb2_ModelViewMatrix)\n"
 
-static const char vertex_header[] =
+static const char vertex_header_start[] =
 	"#version 450\n"
 	UNIFORM_BLOCK("1")
 	"layout(location = 0) in vec3 srb2_in_Position;\n"
@@ -772,8 +772,17 @@ static const char vertex_header[] =
 	"layout(location = 3) in vec3 srb2_in_Normal;\n"
 	"layout(location = 4) in vec3 srb2_in_NextPosition;\n"
 	"layout(location = 5) in vec3 srb2_in_NextNormal;\n"
-	"layout(location = 0) out vec4 srb2_FrontColor;\n"
-	"layout(location = 1) out vec4 srb2_TexCoord[1];\n"
+	"layout(location = 0) out vec4 srb2_FrontColor;\n";
+
+static const char vertex_header_texcoord[] =
+	"layout(location = 1) out vec4 srb2_TexCoord[1];\n";
+
+// WGSL has no arrays between the stages: the texture coordinates are copied out after srb2_main
+static const char vertex_header_texcoord_webgpu[] =
+	"layout(location = 1) out vec4 srb2_out_TexCoord0;\n"
+	"vec4 srb2_TexCoord[1];\n";
+
+static const char vertex_header_end[] =
 	"vec4 srb2_Vertex;\n"
 	"vec3 srb2_Normal;\n"
 	"vec4 srb2_Color;\n"
@@ -800,15 +809,37 @@ static const char vertex_footer_end[] =
 	"\tgl_Position.z = (gl_Position.z + gl_Position.w) * 0.5;\n"
 	"}\n";
 
-static const char fragment_header[] =
+static const char fragment_header_start[] =
 	"#version 450\n"
-	UNIFORM_BLOCK("3")
+	UNIFORM_BLOCK("3");
+
+static const char fragment_header_textures[] =
 	"layout(set = 2, binding = 0) uniform sampler2D tex;\n"
 	"layout(set = 2, binding = 1) uniform sampler3D palette_lookup_tex;\n"
 	"layout(set = 2, binding = 2) uniform sampler2D lighttable_tex;\n"
 	"layout(set = 2, binding = 3) uniform sampler2D palette_tex;\n"
 	"layout(location = 0) in vec4 srb2_FrontColor;\n"
-	"layout(location = 1) in vec4 srb2_TexCoord[1];\n"
+	"layout(location = 1) in vec4 srb2_TexCoord[1];\n";
+
+// WebGPU: textures and samplers are separate, and the texture coordinates aren't an array
+static const char fragment_header_textures_webgpu[] =
+	"layout(set = 2, binding = 0) uniform texture2D srb2_tex_t;\n"
+	"layout(set = 2, binding = 1) uniform sampler srb2_tex_s;\n"
+	"layout(set = 2, binding = 2) uniform texture3D srb2_palette_lookup_tex_t;\n"
+	"layout(set = 2, binding = 3) uniform sampler srb2_palette_lookup_tex_s;\n"
+	"layout(set = 2, binding = 4) uniform texture2D srb2_lighttable_tex_t;\n"
+	"layout(set = 2, binding = 5) uniform sampler srb2_lighttable_tex_s;\n"
+	"layout(set = 2, binding = 6) uniform texture2D srb2_palette_tex_t;\n"
+	"layout(set = 2, binding = 7) uniform sampler srb2_palette_tex_s;\n"
+	"#define tex sampler2D(srb2_tex_t, srb2_tex_s)\n"
+	"#define palette_lookup_tex sampler3D(srb2_palette_lookup_tex_t, srb2_palette_lookup_tex_s)\n"
+	"#define lighttable_tex sampler2D(srb2_lighttable_tex_t, srb2_lighttable_tex_s)\n"
+	"#define palette_tex sampler2D(srb2_palette_tex_t, srb2_palette_tex_s)\n"
+	"layout(location = 0) in vec4 srb2_FrontColor;\n"
+	"layout(location = 1) in vec4 srb2_in_TexCoord0;\n"
+	"vec4 srb2_TexCoord[1];\n";
+
+static const char fragment_header_end[] =
 	"layout(location = 0) out vec4 srb2_Output;\n"
 	"vec4 srb2_FragColor;\n"
 	"vec4 srb2_FragData[1];\n"
@@ -842,6 +873,13 @@ static const char fragment_footer_test[] =
 int GPU_TranslateGLSL(const char *vertex, const char *fragment,
 	char **vertex_out, char **fragment_out, char *error, size_t errorsize)
 {
+	return GPU_TranslateGLSLEx(vertex, fragment, 0, vertex_out, fragment_out, error, errorsize);
+}
+
+int GPU_TranslateGLSLEx(const char *vertex, const char *fragment, unsigned flags,
+	char **vertex_out, char **fragment_out, char *error, size_t errorsize)
+{
+	const int webgpu = (flags & GPU_TRANSLATE_WEBGPU) != 0;
 	varyings_t varyings;
 	translator_t t;
 	sb_t vs = {NULL, 0, 0, 0}, fs = {NULL, 0, 0, 0};
@@ -859,13 +897,36 @@ int GPU_TranslateGLSL(const char *vertex, const char *fragment,
 
 	t.stage = GPU_STAGE_VERTEX;
 	t.out = &vs;
-	SB_Puts(&vs, vertex_header);
+	SB_Puts(&vs, vertex_header_start);
+	SB_Puts(&vs, webgpu ? vertex_header_texcoord_webgpu : vertex_header_texcoord);
+	SB_Puts(&vs, vertex_header_end);
 	Translate_Body(&t, vertex);
 
 	t.stage = GPU_STAGE_FRAGMENT;
 	t.out = &fs;
-	SB_Puts(&fs, fragment_header);
+	SB_Puts(&fs, fragment_header_start);
+	SB_Puts(&fs, webgpu ? fragment_header_textures_webgpu : fragment_header_textures);
+	if (webgpu)
+	{
+		// The sampler2D constructors must be where the texture is read, not given to srb2_texture1D.
+		// FIXME: the form with a bias isn't available, but none of the game's shaders uses it.
+		const char *line = strstr(fragment_header_end, "#line 1\n");
+		SB_Add(&fs, fragment_header_end, line - fragment_header_end);
+		SB_Puts(&fs, "#define srb2_texture1D(s, c) texture(s, vec2(c, 0.5))\n");
+		SB_Puts(&fs, line);
+	}
+	else
+		SB_Puts(&fs, fragment_header_end);
 	Translate_Body(&t, fragment);
+
+	if (webgpu)
+	{
+		// WGSL has no arrays or matrices between the stages
+		int i;
+		for (i = 0; i < varyings.count && error && !error[0]; i++)
+			if (varyings.list[i].arraysize || !strncmp(varyings.list[i].type, "mat", 3))
+				snprintf(error, errorsize, "the varying %s can't be passed between the stages with WebGPU", varyings.list[i].name);
+	}
 
 	// Now that both stages were seen, give them the same varyings.
 	Varyings_DeclareMissing(&vs, &varyings, GPU_STAGE_VERTEX);
@@ -887,9 +948,24 @@ int GPU_TranslateGLSL(const char *vertex, const char *fragment,
 			SB_Puts(&vs, line);
 		}
 	}
-	SB_Puts(&vs, vertex_footer_end);
+	if (webgpu)
+	{
+		SB_Puts(&vs, "\tsrb2_main();\n\tsrb2_out_TexCoord0 = srb2_TexCoord[0];\n");
+		SB_Puts(&vs, vertex_footer_end + strlen("\tsrb2_main();\n"));
+	}
+	else
+		SB_Puts(&vs, vertex_footer_end);
 
-	SB_Puts(&fs, fragment_footer_start);
+	if (webgpu)
+	{
+		// before srb2_main
+		const char *call = strstr(fragment_footer_start, "\tsrb2_main();\n");
+		SB_Add(&fs, fragment_footer_start, call - fragment_footer_start);
+		SB_Puts(&fs, "\tsrb2_TexCoord[0] = srb2_in_TexCoord0;\n");
+		SB_Puts(&fs, call);
+	}
+	else
+		SB_Puts(&fs, fragment_footer_start);
 	if (t.fragment_output[0])
 		SB_Puts(&fs, t.fragment_output);
 	else if (t.uses_fragdata)

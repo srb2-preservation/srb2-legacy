@@ -7,7 +7,7 @@ set(SRB2_CONFIG_USEMIXER ON CACHE BOOL "Use SDL3_mixer or regular sdl sound")
 #   Windows:    libs/SDL3/<arch>-w64-mingw32, libs/SDL3_mixer/<arch>-w64-mingw32
 #   Android:    thirdparty/SDL3/libs/<abi>, thirdparty/SDL3_mixer/libs/<abi>
 #   iOS:        thirdparty/SDL3/iOS, thirdparty/SDL3_mixer/iOS (xcframeworks)
-#   Emscripten: libs/SDL3_mixer/emscripten (SDL3 itself is an Emscripten port)
+#   Emscripten: libs/SDL3/emscripten (a WIP SDL with WebGPU, see its SRB2NOTE.txt), libs/SDL3_mixer/emscripten
 
 if(${SRB2_CONFIG_USEMIXER})
 	if(${SRB2_CONFIG_USE_INTERNAL_LIBRARIES})
@@ -97,7 +97,10 @@ if(${SRB2_CONFIG_USE_INTERNAL_LIBRARIES})
 		)
 	endif()
 elseif(${CMAKE_SYSTEM} MATCHES "Emscripten")
+	# not Emscripten's sdl3 port, which has no WebGPU
 	set(SDL3_FOUND ON)
+	set(SDL3_INCLUDE_DIRS ${CMAKE_SOURCE_DIR}/libs/SDL3/emscripten/include)
+	set(SDL3_LIBRARIES "${CMAKE_SOURCE_DIR}/libs/SDL3/emscripten/lib/libSDL3.a")
 else()
 	find_package(SDL3 REQUIRED CONFIG)
 	set(SDL3_FOUND ON)
