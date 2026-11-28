@@ -60,6 +60,12 @@
 // GLSL shaders are compiled to SPIR-V, which Metal gets translated to MSL
 // (when the game is built with SPIRV-Cross). Direct3D 12 can't compile shaders
 // while the game runs, so only DXIL or DXBC given as is works there.
+//
+// WebGPU (WGSL) differs: each texture of the fragment shader is at binding 2n
+// of group 2, with its sampler at 2n + 1, n being the binding above; the
+// uniforms are at binding 0 of groups 1 (vertex) and 3 (fragment). WebGPU
+// can't compile GLSL while the game runs either: only the game's own shaders,
+// precompiled, and WGSL given as is work there.
 
 typedef struct
 {
@@ -103,6 +109,16 @@ typedef enum
 	\return	false if the shaders can't be translated
 */
 int GPU_TranslateGLSL(const char *vertex, const char *fragment,
+	char **vertex_out, char **fragment_out, char *error, size_t errorsize);
+
+// Translates for WebGPU instead: separate textures and samplers, and no arrays
+// between the stages, which WGSL doesn't have. The SPIR-V this compiles to
+// follows the WGSL rules above, and is what WGSL is made from (with naga).
+#define GPU_TRANSLATE_WEBGPU 1
+
+/**	\brief GPU_TranslateGLSL, with GPU_TRANSLATE_* flags
+*/
+int GPU_TranslateGLSLEx(const char *vertex, const char *fragment, unsigned flags,
 	char **vertex_out, char **fragment_out, char *error, size_t errorsize);
 
 /**	\brief Whether GLSL can be compiled, see GPU_CompileGLSL
@@ -156,6 +172,7 @@ typedef enum
 	GPU_SHADERFORMAT_METALLIB,
 	GPU_SHADERFORMAT_DXIL,
 	GPU_SHADERFORMAT_DXBC,
+	GPU_SHADERFORMAT_WGSL,
 	GPU_NUMSHADERFORMATS
 } gpu_shaderformat_t;
 
@@ -173,13 +190,15 @@ typedef struct
 } gpu_precompiled_t;
 
 // In precompiled/, written by tools/sdlgpu-shaders. The build only has the formats of its
-// platform's graphics APIs, which it says with SDLGPU_SPIRV, SDLGPU_MSL and SDLGPU_DXIL.
+// platform's graphics APIs, which it says with SDLGPU_SPIRV, SDLGPU_MSL, SDLGPU_DXIL and SDLGPU_WGSL.
 extern const gpu_precompiled_t gpu_precompiled_spirv[];
 extern const size_t gpu_precompiled_spirv_count;
 extern const gpu_precompiled_t gpu_precompiled_msl[];
 extern const size_t gpu_precompiled_msl_count;
 extern const gpu_precompiled_t gpu_precompiled_dxil[];
 extern const size_t gpu_precompiled_dxil_count;
+extern const gpu_precompiled_t gpu_precompiled_wgsl[];
+extern const size_t gpu_precompiled_wgsl_count;
 
 // ==========================================================================
 //                                                 THE RENDERER'S OWN SHADERS

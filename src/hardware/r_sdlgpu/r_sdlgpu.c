@@ -102,6 +102,7 @@ typedef enum
 
 static SDL_GPUDevice *device = NULL;
 static SDL_GPUShaderFormat device_formats = 0;
+static boolean device_webgpu = false; // FIXME: SDL's experimental WebGPU backend, only for the workaround in Staging_ToTexture
 static boolean device_anisotropy = true; // whether samplers can use anisotropic filtering
 static boolean prefer_lowpower = false; // see SDLGPU_SetPreferLowPower
 
@@ -372,10 +373,11 @@ static void Staging_ToBuffer(SDL_GPUTransferBuffer *transfer, SDL_GPUBuffer *buf
 	SDL_ReleaseGPUTransferBuffer(device, transfer);
 }
 
-static void Staging_ToTexture(SDL_GPUTransferBuffer *transfer, SDL_GPUTexture *texture, Uint32 w, Uint32 h, Uint32 d)
+static void Staging_ToTexture(SDL_GPUTransferBuffer *transfer, SDL_GPUTexture *texture, Uint32 w, Uint32 h, Uint32 d, Uint32 texelsize)
 {
 	SDL_GPUTextureTransferInfo source;
 	SDL_GPUTextureRegion destination;
+	Uint32 z;
 
 	SDL_UnmapGPUTransferBuffer(device, transfer);
 
@@ -388,7 +390,21 @@ static void Staging_ToTexture(SDL_GPUTransferBuffer *transfer, SDL_GPUTexture *t
 	destination.w = w;
 	destination.h = h;
 	destination.d = d;
-	SDL_UploadToGPUTexture(UploadPass(), &source, &destination, false);
+
+	// FIXME: SDL's WebGPU backend only copies the first slice of a 3D texture
+	// whose rows aren't 256-byte aligned, so it is given one slice at a time. Remove this once SDL is fixed.
+	if (d > 1 && device_webgpu)
+	{
+		destination.d = 1;
+		for (z = 0; z < d; z++)
+		{
+			source.offset = z * w * h * texelsize;
+			destination.z = z;
+			SDL_UploadToGPUTexture(UploadPass(), &source, &destination, false);
+		}
+	}
+	else
+		SDL_UploadToGPUTexture(UploadPass(), &source, &destination, false);
 
 	SDL_ReleaseGPUTransferBuffer(device, transfer);
 }
@@ -697,7 +713,7 @@ static void Texture_SetPixels(gputexture_t *texture, const void *pixels, Uint32 
 		Texture_WillChange(texture);
 
 	memcpy(Staging_Begin(w * h * 4, &transfer), pixels, w * h * 4);
-	Staging_ToTexture(transfer, texture->texture, w, h, 1);
+	Staging_ToTexture(transfer, texture->texture, w, h, 1, 4);
 
 	if (levels > 1)
 	{
@@ -868,6 +884,11 @@ static UINT32 next_program_id = 1;
 
 static void Pipelines_ForgetProgram(UINT32 id);
 
+// WebGPU is only in SDL 3.5 and later (SDL's main branch for now)
+#ifndef SDL_GPU_SHADERFORMAT_WGSL
+#define SDL_GPU_SHADERFORMAT_WGSL 0
+#endif
+
 static const struct
 {
 	SDL_GPUShaderFormat sdl;
@@ -879,6 +900,7 @@ static const struct
 	{SDL_GPU_SHADERFORMAT_METALLIB, "main0"},
 	{SDL_GPU_SHADERFORMAT_DXIL, "main"},
 	{SDL_GPU_SHADERFORMAT_DXBC, "main"},
+	{SDL_GPU_SHADERFORMAT_WGSL, "main"}, // what naga calls it
 };
 
 static SDL_GPUShader *Shader_Create(gpu_shaderformat_t format, gpu_stage_t stage, const void *code, size_t size)
@@ -927,7 +949,7 @@ static boolean Program_Create(gpuprogram_t *program, gpu_shaderformat_t format,
 	return true;
 }
 
-#if !defined(SDLGPU_SPIRV) && !defined(SDLGPU_MSL) && !defined(SDLGPU_DXIL)
+#if !defined(SDLGPU_SPIRV) && !defined(SDLGPU_MSL) && !defined(SDLGPU_DXIL) && !defined(SDLGPU_WGSL)
 #error The SDL GPU renderer needs the shaders in at least one format
 #endif
 
@@ -947,6 +969,9 @@ static const struct
 #endif
 #ifdef SDLGPU_DXIL
 	{gpu_precompiled_dxil, &gpu_precompiled_dxil_count, true}, // Direct3D 12
+#endif
+#ifdef SDLGPU_WGSL
+	{gpu_precompiled_wgsl, &gpu_precompiled_wgsl_count, false}, // WebGPU
 #endif
 };
 
@@ -1002,6 +1027,9 @@ static SDL_GPUDevice *CreateDevice(SDL_GPUShaderFormat formats, boolean anisotro
 	SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_SPIRV_BOOLEAN, (formats & SDL_GPU_SHADERFORMAT_SPIRV) != 0);
 	SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_DXIL_BOOLEAN, (formats & SDL_GPU_SHADERFORMAT_DXIL) != 0);
 	SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_MSL_BOOLEAN, (formats & SDL_GPU_SHADERFORMAT_MSL) != 0);
+#ifdef SDL_PROP_GPU_DEVICE_CREATE_SHADERS_WGSL_BOOLEAN
+	SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_WGSL_BOOLEAN, (formats & SDL_GPU_SHADERFORMAT_WGSL) != 0);
+#endif
 
 	// Direct3D 12: Resource Binding Tier 1 only falls short with more than 8 storage buffers and textures,
 	// and the renderer has none, so Intel Haswell and Broadwell GPUs can be used too.
@@ -1231,6 +1259,7 @@ static void SDLGPU_CALL SDLGPU_LoadShaderBinary(int slot, hwdshaderformat_t form
 		case HWD_SHADERFORMAT_METALLIB: gpuformat = GPU_SHADERFORMAT_METALLIB; break;
 		case HWD_SHADERFORMAT_DXIL:     gpuformat = GPU_SHADERFORMAT_DXIL; break;
 		case HWD_SHADERFORMAT_DXBC:     gpuformat = GPU_SHADERFORMAT_DXBC; break;
+		case HWD_SHADERFORMAT_WGSL:     gpuformat = GPU_SHADERFORMAT_WGSL; break;
 		default: return;
 	}
 
@@ -1242,7 +1271,7 @@ static void SDLGPU_CALL SDLGPU_LoadShaderBinary(int slot, hwdshaderformat_t form
 
 	if (code && size)
 	{
-		// MSL is text, which SDL wants terminated
+		// MSL and WGSL are text, which SDL wants terminated
 		char *copy = malloc(size + 1);
 		if (!copy)
 			return;
@@ -2814,7 +2843,7 @@ static void SDLGPU_CALL SDLGPU_SetPaletteLookup(UINT8 *lut)
 
 	Texture_WillChange(&palette_lookup_texture);
 	memcpy(Staging_Begin(size, &transfer), lut, size);
-	Staging_ToTexture(transfer, palette_lookup_texture.texture, HWR_PALETTE_LUT_SIZE, HWR_PALETTE_LUT_SIZE, HWR_PALETTE_LUT_SIZE);
+	Staging_ToTexture(transfer, palette_lookup_texture.texture, HWR_PALETTE_LUT_SIZE, HWR_PALETTE_LUT_SIZE, HWR_PALETTE_LUT_SIZE, 1);
 }
 
 static UINT32 SDLGPU_CALL SDLGPU_CreateLightTable(RGBA_t *hw_lighttable)
@@ -2921,14 +2950,16 @@ static boolean SDLGPU_CALL SDLGPU_Init(void)
 	if (!device)
 	{
 		CONS_Alert(CONS_ERROR, "Could not create a GPU device: %s\n"
-			"This build has shaders for:%s%s%s\n", SDL_GetError(),
+			"This build has shaders for:%s%s%s%s\n", SDL_GetError(),
 			(formats & SDL_GPU_SHADERFORMAT_SPIRV) ? " Vulkan" : "",
 			(formats & SDL_GPU_SHADERFORMAT_MSL) ? " Metal" : "",
-			(formats & SDL_GPU_SHADERFORMAT_DXIL) ? " Direct3D 12" : "");
+			(formats & SDL_GPU_SHADERFORMAT_DXIL) ? " Direct3D 12" : "",
+			(formats & SDL_GPU_SHADERFORMAT_WGSL) ? " WebGPU" : "");
 		return false;
 	}
 
 	device_formats = SDL_GetGPUShaderFormats(device);
+	device_webgpu = !strcmp(SDL_GetGPUDeviceDriver(device), "webgpu");
 	CONS_Printf("SDL GPU driver: %s\n", SDL_GetGPUDeviceDriver(device));
 	{
 		const char *name = SDL_GetStringProperty(SDL_GetGPUDeviceProperties(device), SDL_PROP_GPU_DEVICE_NAME_STRING, NULL);
@@ -2983,7 +3014,7 @@ static boolean SDLGPU_CALL SDLGPU_Init(void)
 	{
 		const Uint32 size = HWR_PALETTE_LUT_SIZE * HWR_PALETTE_LUT_SIZE * HWR_PALETTE_LUT_SIZE;
 		memset(Staging_Begin(size, &transfer), 0, size);
-		Staging_ToTexture(transfer, palette_lookup_texture.texture, HWR_PALETTE_LUT_SIZE, HWR_PALETTE_LUT_SIZE, HWR_PALETTE_LUT_SIZE);
+		Staging_ToTexture(transfer, palette_lookup_texture.texture, HWR_PALETTE_LUT_SIZE, HWR_PALETTE_LUT_SIZE, HWR_PALETTE_LUT_SIZE, 1);
 	}
 
 	Mat_Identity(uniforms.projection);

@@ -54,8 +54,14 @@ if(${SRB2_CONFIG_DEDICATED})
 	set(SRB2_CONFIG_HWRENDER NO)
 endif()
 
+# The web has no desktop OpenGL either: it only gets the SDL GPU renderer, with WebGPU.
+# No shaders can be compiled there, so only the precompiled WGSL ones are used.
 if(${CMAKE_SYSTEM} MATCHES "Emscripten")
-	set(SRB2_CONFIG_HWRENDER OFF)
+	set(SRB2_CONFIG_HWRENDER ON)
+	set(SRB2_CONFIG_SDLGPU ON)
+	set(SRB2_CONFIG_OPENGL OFF)
+	set(SRB2_CONFIG_HAVE_SHADERC OFF)
+	set(SRB2_CONFIG_HAVE_SPIRV_CROSS OFF)
 	set(SRB2_CONFIG_EXECINFO OFF)
 endif()
 
@@ -288,7 +294,9 @@ if(${SRB2_CONFIG_HWRENDER})
 		endmacro()
 
 		# Only the shader formats of the platform's graphics APIs are built in
-		if(APPLE)
+		if(EMSCRIPTEN)
+			set(SRB2_SDLGPU_FORMATS wgsl) # WebGPU
+		elseif(APPLE)
 			set(SRB2_SDLGPU_FORMATS msl) # Metal
 		elseif(WIN32)
 			set(SRB2_SDLGPU_FORMATS spirv dxil) # Vulkan, Direct3D 12
@@ -318,12 +326,12 @@ if(${SRB2_CONFIG_HWRENDER})
 					# full paths, so that the tool finds them when it runs, wherever they are
 					target_link_libraries(srb2-sdlgpu-shaders PRIVATE ${SHADERC_LINK_LIBRARIES} ${SPIRV_CROSS_LINK_LIBRARIES})
 
-					# only the formats the game is built with, but DXIL, which needs DXC
+					# only the formats the game is built with, but DXIL and WGSL, which need DXC and naga
 					set(SRB2_SDLGPU_SHADERS_DIR "${CMAKE_CURRENT_BINARY_DIR}/sdlgpu-shaders")
 					set(SRB2_SDLGPU_GENERATED)
 					set(SRB2_SDLGPU_GEN_ARGS)
 					foreach(format IN LISTS SRB2_SDLGPU_FORMATS)
-						if(NOT format STREQUAL "dxil")
+						if(NOT format STREQUAL "dxil" AND NOT format STREQUAL "wgsl")
 							list(APPEND SRB2_SDLGPU_GENERATED "${SRB2_SDLGPU_SHADERS_DIR}/${format}.c")
 							list(APPEND SRB2_SDLGPU_GEN_ARGS --${format} "${SRB2_SDLGPU_SHADERS_DIR}/${format}.c")
 						endif()
@@ -347,8 +355,8 @@ if(${SRB2_CONFIG_HWRENDER})
 		foreach(format IN LISTS SRB2_SDLGPU_FORMATS)
 			string(TOUPPER ${format} FORMAT)
 			target_compile_definitions(SRB2 PRIVATE -DSDLGPU_${FORMAT})
-			if(format STREQUAL "dxil") # always precompiled
-				target_sources(SRB2 PRIVATE hardware/r_sdlgpu/precompiled/dxil.c)
+			if(format STREQUAL "dxil" OR format STREQUAL "wgsl") # always precompiled
+				target_sources(SRB2 PRIVATE hardware/r_sdlgpu/precompiled/${format}.c)
 			else()
 				target_sources(SRB2 PRIVATE "${SRB2_SDLGPU_SHADERS_DIR}/${format}.c")
 			endif()

@@ -8,6 +8,9 @@
 #               Microsoft's DXC, whose DXIL validator (libdxil.so or dxil.dll)
 #               must be next to it. The GitHub Actions workflow
 #               sdlgpu-shaders.yml does this and uploads the result.
+#   make wgsl [NAGA=naga]
+#               rewrites precompiled/wgsl.c (WebGPU), with naga
+#               (cargo install naga-cli).
 #
 # Run it after changing the shaders in src/hardware/hw_shaders.h, the
 # renderer's own shaders in gpu_glsl.h, or how they are translated (gpu_glsl.c).
@@ -32,10 +35,14 @@ dxil: gen
 	@test -n "$(DXC)" || { echo "give the path to DXC: make dxil DXC=..."; exit 1; }
 	./gen --dxil "$(DXC)" $(GPUDIR)/precompiled/dxil.c
 
+NAGA?=naga
+wgsl: gen
+	./gen --wgsl "$(NAGA)" $(GPUDIR)/precompiled/wgsl.c
+
 gen: gen.c $(GPUDIR)/gpu_glsl.c $(GPUDIR)/gpu_glsl.h ../../src/hardware/hw_shaders.h
 	$(CC) -O1 -Wall -DHAVE_SHADERC -DHAVE_SPIRV_CROSS $(SHADER_CFLAGS) -o $@ gen.c $(GPUDIR)/gpu_glsl.c $(SHADER_LIBS)
 
 clean:
 	rm -f gen
 
-.PHONY: all dxil clean
+.PHONY: all dxil wgsl clean
