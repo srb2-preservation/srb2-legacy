@@ -238,7 +238,8 @@ static void *TranslateWGSL(const void *spirv, size_t spirvsize, const char *name
 	fclose(out);
 	remove(output);
 
-	snprintf(command, sizeof (command), "\"%s\" \"%s\" \"%s\"", naga, source, output);
+	// SDL GPU already uses the same coordinate space for SPIR-V and WGSL, so naga mustn't flip Y
+	snprintf(command, sizeof (command), "\"%s\" --keep-coordinate-space \"%s\" \"%s\"", naga, source, output);
 	if (system(command) != 0)
 	{
 		fprintf(stderr, "%s: naga failed\n", name);
