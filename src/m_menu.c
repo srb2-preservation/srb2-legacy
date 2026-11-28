@@ -1310,11 +1310,8 @@ static menuitem_t OP_VideoOptionsMenu[] =
 	{IT_STRING | IT_CVAR,             NULL, "Clear Before Redraw",  NULL,  &cv_homremoval,           85},
 	{IT_STRING | IT_CVAR,             NULL, "Vertical Sync",    NULL,      &cv_vidwait,              90},
 	{IT_STRING | IT_CVAR,             NULL, "FPS Cap",         NULL,       &cv_fpscap,               95},
-#ifdef HWRENDER_SDLGPU
-	{IT_STRING | IT_CVAR, NULL, "Prefer Low Power GPU", "SDL GPU: use the integrated GPU instead of the discrete one, after a restart", &cv_gpupreferlowpower, 100},
-#endif
 #ifdef HWRENDER
-	{IT_CALL | IT_STRING, NULL, "3D Card Options...",  "Change 3D Card-specific options",        M_OpenGLOptionsMenu, 110},
+	{IT_CALL | IT_STRING, NULL, "3D Card Options...",  "Change 3D Card-specific options",        M_OpenGLOptionsMenu, 105},
 #endif
 };
 
@@ -1413,6 +1410,9 @@ static menuitem_t OP_OpenGLOptionsMenu[] =
 	{IT_STRING|IT_CVAR,         NULL, "Texture Filter", NULL,   &cv_glfiltermode,     110},
 	{IT_STRING|IT_CVAR,         NULL, "Anisotropic",  NULL,    &cv_glanisotropicmode,120},
 	{IT_STRING|IT_CVAR,         NULL, "OpenGL Loading Screen", NULL,  &cv_glloadingscreen, 130},
+#ifdef HWRENDER_SDLGPU
+	{IT_STRING | IT_CVAR, NULL, "Prefer Low Power GPU", "SDL GPU: use the integrated GPU instead of the discrete one, after a restart", &cv_gpupreferlowpower, 140},
+#endif
 };
 
 #endif
