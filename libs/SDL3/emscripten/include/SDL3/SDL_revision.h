@@ -31,9 +31,9 @@
 /* #undef SDL_VENDOR_INFO */
 
 #ifdef SDL_VENDOR_INFO
-#define SDL_REVISION "SDL-3.5.0-release-3.4.0-2190-gb9568ab82 (" SDL_VENDOR_INFO ")"
+#define SDL_REVISION "SDL-3.5.0-release-3.4.0-2053-gc6e0d72cf (" SDL_VENDOR_INFO ")"
 #else
-#define SDL_REVISION "SDL-3.5.0-release-3.4.0-2190-gb9568ab82"
+#define SDL_REVISION "SDL-3.5.0-release-3.4.0-2053-gc6e0d72cf"
 #endif
 
 #endif /* SDL_revision_h_ */

@@ -7,7 +7,7 @@ set(SRB2_CONFIG_USEMIXER ON CACHE BOOL "Use SDL3_mixer or regular sdl sound")
 #   Windows:    libs/SDL3/<arch>-w64-mingw32, libs/SDL3_mixer/<arch>-w64-mingw32
 #   Android:    thirdparty/SDL3/libs/<abi>, thirdparty/SDL3_mixer/libs/<abi>
 #   iOS:        thirdparty/SDL3/iOS, thirdparty/SDL3_mixer/iOS (xcframeworks)
-#   Emscripten: libs/SDL3/emscripten (a WIP SDL with WebGPU, see its SRB2NOTE.txt), libs/SDL3_mixer/emscripten
+#   Emscripten: libs/SDL3/emscripten (SDL's main branch, for WebGPU, see its SRB2NOTE.txt), libs/SDL3_mixer/emscripten
 
 if(${SRB2_CONFIG_USEMIXER})
 	if(${SRB2_CONFIG_USE_INTERNAL_LIBRARIES})

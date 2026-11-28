@@ -391,7 +391,7 @@ static void Staging_ToTexture(SDL_GPUTransferBuffer *transfer, SDL_GPUTexture *t
 	destination.h = h;
 	destination.d = d;
 
-	// FIXME: SDL's WebGPU backend (PR #16020) only copies the first slice of a 3D texture
+	// FIXME: SDL's WebGPU backend only copies the first slice of a 3D texture
 	// whose rows aren't 256-byte aligned, so it is given one slice at a time. Remove this once SDL is fixed.
 	if (d > 1 && device_webgpu)
 	{
@@ -884,7 +884,7 @@ static UINT32 next_program_id = 1;
 
 static void Pipelines_ForgetProgram(UINT32 id);
 
-// WebGPU is only in SDL builds with its experimental backend
+// WebGPU is only in SDL 3.5 and later (SDL's main branch for now)
 #ifndef SDL_GPU_SHADERFORMAT_WGSL
 #define SDL_GPU_SHADERFORMAT_WGSL 0
 #endif

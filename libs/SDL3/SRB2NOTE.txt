@@ -8,20 +8,21 @@ https://github.com/libsdl-org/SDL/releases/tag/release-3.4.20
 src/Makefile.d/win32.mk and src/sdl/CMakeLists.txt use include/ and lib/
 from these folders, and bin/SDL3.dll ships with the game.
 
-# emscripten (WIP, WebGPU)
+# emscripten (WebGPU)
 
-emscripten/ is a static SDL3 built from the experimental WebGPU backend of
-SDL GPU, libsdl-org/SDL pull request #16020
-(https://github.com/libsdl-org/SDL/pull/16020), not from Emscripten's sdl3
+emscripten/ is a static SDL3 built from SDL's main branch, which has the
+experimental WebGPU backend of SDL GPU (merged from pull request #16020,
+https://github.com/libsdl-org/SDL/pull/16020), not from Emscripten's sdl3
 port, which has no WebGPU. It is commit
-b9568ab82e96c414a5443b61a469fb5a856e3e25 of the pull request, built with
-Emscripten 7.0.0. The game links Emscripten's emdawnwebgpu port with it
-(see src/web/CMakeLists.txt).
+c6e0d72cfe7cb02e02d85e17740b8a09b6e54ce7 of main, built with Emscripten
+7.0.1, the version the Emscripten workflow uses. The game links Emscripten's
+emdawnwebgpu port with it (see src/web/CMakeLists.txt), so both must come
+from the same Emscripten.
 
 To rebuild:
 
 	git clone https://github.com/libsdl-org/SDL.git && cd SDL
-	git fetch origin pull/16020/head && git checkout <commit>
+	git checkout <commit>
 	emcmake cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
 		-DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF \
 		-DSDL_WEBGPU=ON -DCMAKE_INSTALL_PREFIX=$PWD/install
