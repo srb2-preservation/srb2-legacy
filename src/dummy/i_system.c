@@ -212,6 +212,16 @@ INT32 I_PutEnv(char *variable)
 	return -1;
 }
 
+void I_OpenAddonFilePicker(const char *defaultpath)
+{
+	(void)defaultpath;
+}
+
+const char *I_PollAddonFilePicker(void)
+{
+	return NULL;
+}
+
 INT32 I_ClipboardCopy(const char *data, size_t size)
 {
 	(void)data;

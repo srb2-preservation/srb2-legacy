@@ -3255,6 +3255,16 @@ void M_Ticker(void)
 	if (dedicated)
 		return;
 
+	// Addon file picker result (the dialog is asynchronous)
+	{
+		const char *picked = I_PollAddonFilePicker();
+		if (picked && menuactive && currentMenu == &MISC_AddonsDef)
+		{
+			COM_BufAddText(va("addfile \"%s\"", picked));
+			refreshdirmenu |= REFRESHDIR_NORMAL;
+		}
+	}
+
 	if (--skullAnimCounter <= 0)
 		skullAnimCounter = 8;
 
@@ -5559,6 +5569,9 @@ static void M_DrawAddons(void)
 
 	if (modifiedgame)
 		V_DrawSmallScaledPatch(x, y + 4, 0, addonsp[NUM_EXT+2]);
+
+	// Hint for the spin-key file picker, in the strip below the search box
+	V_DrawString(currentMenu->x - 18, BASEVIDHEIGHT-8, 0, "\x80[\x82SPIN\x80] = File Picker");
 }
 
 static void M_AddonExec(INT32 ch)
@@ -5611,6 +5624,14 @@ static boolean M_ChangeStringAddons(INT32 choice)
 static void M_HandleAddons(INT32 choice)
 {
 	boolean exitmenu = false; // exit to previous menu
+
+	// Spin (gc_use) opens the native file picker; it takes priority over search typing.
+	if (choice && (choice == gamecontrol[gc_use][0] || choice == gamecontrol[gc_use][1]))
+	{
+		S_StartSound(NULL, sfx_menu1);
+		I_OpenAddonFilePicker(menupath);
+		return;
+	}
 
 	if (M_ChangeStringAddons(choice))
 	{

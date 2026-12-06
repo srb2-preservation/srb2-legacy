@@ -178,6 +178,7 @@ static char returnWadPath[256];
 #include "../m_misc.h"
 #include "../i_time.h"
 #include "../i_video.h"
+#include "../i_threads.h"
 #include "../i_sound.h"
 #include "../i_system.h"
 #include "../screen.h" //vid.WndParent
@@ -2858,6 +2859,99 @@ INT32 I_SystemStoragePermission(void)
 		return 0;
 }
 #endif /* __ANDROID__ */
+
+// ---------------------------------------------------------------------------
+// Addon file picker (native dialog via SDL_ShowOpenFileDialog)
+// ---------------------------------------------------------------------------
+
+#ifdef HAVE_THREADS
+static mutex_t addonpicker_mutex = NULL;
+#endif
+static boolean addonpicker_pending = false;
+static boolean addonpicker_done = false;
+#ifndef MOBILE_PLATFORM
+static boolean addonpicker_wasfullscreen = false;
+#endif
+static char addonpicker_path[1024];
+static char addonpicker_out[1024];
+
+static void SDLCALL AddonFilePickerCallback(void *userdata, const char * const *filelist, int filter)
+{
+	(void)userdata;
+	(void)filter;
+
+	// The callback may run off the main thread, so only store the result here;
+	// the game picks it up later in I_PollAddonFilePicker.
+#ifdef HAVE_THREADS
+	I_LockMutex(&addonpicker_mutex);
+#endif
+	// filelist is NULL on error, and filelist[0] is NULL if the user cancelled.
+	if (filelist && filelist[0])
+	{
+		strlcpy(addonpicker_path, filelist[0], sizeof(addonpicker_path));
+		addonpicker_pending = true;
+	}
+	addonpicker_done = true;
+#ifdef HAVE_THREADS
+	I_UnlockMutex(addonpicker_mutex);
+#endif
+}
+
+void I_OpenAddonFilePicker(const char *defaultpath)
+{
+	static const SDL_DialogFileFilter filters[] = {
+		{"Addon files", "wad;pk3;soc;lua;cfg;kart"},
+		{"All files", "*"},
+	};
+
+#ifndef MOBILE_PLATFORM
+	// Leave fullscreen so the native dialog is visible; I_PollAddonFilePicker restores it.
+	addonpicker_wasfullscreen = (window != NULL && (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0);
+	if (addonpicker_wasfullscreen)
+		SDL_SetWindowFullscreen(window, false);
+#endif
+
+	SDL_ShowOpenFileDialog(AddonFilePickerCallback, NULL, window,
+		filters, (int)(sizeof(filters) / sizeof(filters[0])), defaultpath, false);
+}
+
+const char *I_PollAddonFilePicker(void)
+{
+	boolean got = false;
+	boolean done = false;
+
+#ifdef HAVE_THREADS
+	I_LockMutex(&addonpicker_mutex);
+#endif
+	if (addonpicker_pending)
+	{
+		strlcpy(addonpicker_out, addonpicker_path, sizeof(addonpicker_out));
+		addonpicker_pending = false;
+		got = true;
+	}
+	if (addonpicker_done)
+	{
+		addonpicker_done = false;
+		done = true;
+	}
+#ifdef HAVE_THREADS
+	I_UnlockMutex(addonpicker_mutex);
+#endif
+
+#ifndef MOBILE_PLATFORM
+	// Back on the main thread, so it's safe to touch the window here.
+	if (done && addonpicker_wasfullscreen)
+	{
+		addonpicker_wasfullscreen = false;
+		if (window != NULL)
+			SDL_SetWindowFullscreen(window, true);
+	}
+#else
+	(void)done;
+#endif
+
+	return got ? addonpicker_out : NULL;
+}
 
 // note CPUAFFINITY code used to reside here
 void I_RegisterSysCommands(void) {}

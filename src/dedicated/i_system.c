@@ -1626,6 +1626,16 @@ size_t I_GetRandomBytes(char *destination, size_t count)
 #endif
 }
 
+void I_OpenAddonFilePicker(const char *defaultpath)
+{
+	(void)defaultpath;
+}
+
+const char *I_PollAddonFilePicker(void)
+{
+	return NULL;
+}
+
 INT32 I_ClipboardCopy(const char *data, size_t size)
 {
 	(void)data;

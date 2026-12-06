@@ -252,6 +252,17 @@ INT32 I_StoragePermission(void);
 INT32 I_SystemStoragePermission(void);
 #endif
 
+/** \brief Open a native file picker for choosing an addon file.
+	The dialog is asynchronous; poll for the result with I_PollAddonFilePicker.
+	\param defaultpath Directory the dialog should start in, or NULL.
+*/
+void I_OpenAddonFilePicker(const char *defaultpath);
+
+/** \brief Retrieve the path chosen in the addon file picker.
+	\return The chosen path (valid until the next call), or NULL if nothing new was picked.
+*/
+const char *I_PollAddonFilePicker(void);
+
 /** \brief Put data in system clipboard
 */
 INT32 I_ClipboardCopy(const char *data, size_t size);
