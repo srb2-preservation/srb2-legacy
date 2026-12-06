@@ -151,6 +151,7 @@ if(${SDL3_FOUND})
 		set_target_properties(SRB2 PROPERTIES
 			MACOSX_BUNDLE_BUNDLE_NAME "SRB2 Legacy"
 			MACOSX_BUNDLE_BUNDLE_VERSION ${SRB2_VERSION}
+			MACOSX_BUNDLE_GUI_IDENTIFIER "org.stjr.srb2legacy" # native file dialogs fail if this is empty
 			MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/macosx/Info.plist.in"
 		)
 	endif()
