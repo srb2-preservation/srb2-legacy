@@ -3249,20 +3249,29 @@ boolean M_MouseNeeded(void)
 //
 void M_Ticker(void)
 {
+	static boolean addonpicked = false;
+
 	// reset input trigger
 	noFurtherInput = false;
 
 	if (dedicated)
 		return;
 
-	// Addon file picker result (the dialog is asynchronous)
+	// Addon file picker results (the dialog is asynchronous)
+	// Add them one by one: netgames can't send more at once, and each one may bring up a message.
+	if (addonpicked)
+		addonpicked = false; // give it a tic to load
+	else if (!(menuactive && currentMenu == &MessageDef && MessageDef.prevMenu == &MISC_AddonsDef))
 	{
 		const char *picked = I_PollAddonFilePicker();
 		if (picked && menuactive && currentMenu == &MISC_AddonsDef)
 		{
-			COM_BufAddText(va("addfile \"%s\"", picked));
+			COM_BufAddText(va("addfile \"%s\"\n", picked));
+			addonpicked = true;
 			refreshdirmenu |= REFRESHDIR_NORMAL;
 		}
+		else if (picked) // left the menu, so forget the rest
+			while (I_PollAddonFilePicker());
 	}
 
 	if (--skullAnimCounter <= 0)
@@ -5404,7 +5413,10 @@ static boolean M_AddonsRefresh(void)
 		{
 			S_StartSound(NULL, sfx_lose);
 			if (refreshdirmenu & REFRESHDIR_MAX)
+			{
+				while (I_PollAddonFilePicker()); // the other picked files won't fit either
 				message = va("%c%s\x80\nMaximum number of add-ons reached.\nA file could not be loaded.\nIf you want to play with this add-on, restart the game to clear existing ones.\n\n(Press a key)\n", ('\x80' + (highlightflags>>V_CHARCOLORSHIFT)), refreshdirname);
+			}
 			else
 				message = va("%c%s\x80\nA file was not loaded.\nCheck the console log for more information.\n\n(Press a key)\n", ('\x80' + (highlightflags>>V_CHARCOLORSHIFT)), refreshdirname);
 		}

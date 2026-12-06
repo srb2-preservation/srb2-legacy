@@ -252,14 +252,14 @@ INT32 I_StoragePermission(void);
 INT32 I_SystemStoragePermission(void);
 #endif
 
-/** \brief Open a native file picker for choosing an addon file.
-	The dialog is asynchronous; poll for the result with I_PollAddonFilePicker.
+/** \brief Open a native file picker for choosing addon files.
+	The dialog is asynchronous; poll for the results with I_PollAddonFilePicker.
 	\param defaultpath Directory the dialog should start in, or NULL.
 */
 void I_OpenAddonFilePicker(const char *defaultpath);
 
-/** \brief Retrieve the path chosen in the addon file picker.
-	\return The chosen path (valid until the next call), or NULL if nothing new was picked.
+/** \brief Retrieve the next path chosen in the addon file picker.
+	\return The chosen path (valid until the next call), or NULL if there are no more.
 */
 const char *I_PollAddonFilePicker(void);
 

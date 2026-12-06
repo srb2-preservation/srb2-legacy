@@ -2868,16 +2868,23 @@ INT32 I_SystemStoragePermission(void)
 #ifdef HAVE_THREADS
 static mutex_t addonpicker_mutex = NULL;
 #endif
-static boolean addonpicker_pending = false;
 static boolean addonpicker_done = false;
 #ifndef MOBILE_PLATFORM
 static boolean addonpicker_wasfullscreen = false;
 #endif
-static char addonpicker_path[1024];
-static char addonpicker_out[1024];
+
+typedef struct pickedaddon_s
+{
+	struct pickedaddon_s *next;
+	char path[];
+} pickedaddon_t;
+
+static pickedaddon_t *addonpicker_queue = NULL; // in the order they were picked
 
 static void SDLCALL AddonFilePickerCallback(void *userdata, const char * const *filelist, int filter)
 {
+	pickedaddon_t **tail;
+
 	(void)userdata;
 	(void)filter;
 
@@ -2886,11 +2893,20 @@ static void SDLCALL AddonFilePickerCallback(void *userdata, const char * const *
 #ifdef HAVE_THREADS
 	I_LockMutex(&addonpicker_mutex);
 #endif
+	for (tail = &addonpicker_queue; *tail; tail = &(*tail)->next)
+		;
 	// filelist is NULL on error, and filelist[0] is NULL if the user cancelled.
-	if (filelist && filelist[0])
+	for (; filelist && *filelist; filelist++)
 	{
-		strlcpy(addonpicker_path, filelist[0], sizeof(addonpicker_path));
-		addonpicker_pending = true;
+		size_t size = strlen(*filelist) + 1;
+		pickedaddon_t *picked = SDL_malloc(sizeof(*picked) + size); // the zone isn't thread-safe
+
+		if (!picked)
+			break;
+		picked->next = NULL;
+		memcpy(picked->path, *filelist, size);
+		*tail = picked;
+		tail = &picked->next;
 	}
 	addonpicker_done = true;
 #ifdef HAVE_THREADS
@@ -2914,23 +2930,22 @@ void I_OpenAddonFilePicker(const char *defaultpath)
 #endif
 
 	SDL_ShowOpenFileDialog(AddonFilePickerCallback, NULL, window,
-		filters, (int)(sizeof(filters) / sizeof(filters[0])), defaultpath, false);
+		filters, (int)(sizeof(filters) / sizeof(filters[0])), defaultpath, true);
 }
 
 const char *I_PollAddonFilePicker(void)
 {
-	boolean got = false;
+	static pickedaddon_t *picked = NULL;
 	boolean done = false;
+
+	SDL_free(picked); // the one from the last call
 
 #ifdef HAVE_THREADS
 	I_LockMutex(&addonpicker_mutex);
 #endif
-	if (addonpicker_pending)
-	{
-		strlcpy(addonpicker_out, addonpicker_path, sizeof(addonpicker_out));
-		addonpicker_pending = false;
-		got = true;
-	}
+	picked = addonpicker_queue;
+	if (picked)
+		addonpicker_queue = picked->next;
 	if (addonpicker_done)
 	{
 		addonpicker_done = false;
@@ -2952,7 +2967,7 @@ const char *I_PollAddonFilePicker(void)
 	(void)done;
 #endif
 
-	return got ? addonpicker_out : NULL;
+	return picked ? picked->path : NULL;
 }
 
 boolean I_RunNativeDialog(void)
