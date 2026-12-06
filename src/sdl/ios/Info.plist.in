@@ -56,6 +56,10 @@
 	<string>LaunchScreen</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.action-games</string>
+	<key>LSSupportsGameMode</key>
+	<true/>
+	<key>GCSupportsGameMode</key>
+	<true/>
 	<key>CFBundleIconName</key>
 	<string>srb2</string>
 </dict>
