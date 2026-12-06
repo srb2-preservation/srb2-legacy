@@ -263,6 +263,11 @@ void I_OpenAddonFilePicker(const char *defaultpath);
 */
 const char *I_PollAddonFilePicker(void);
 
+/** \brief Give time to a native dialog that needs the main thread to stay responsive.
+	\return true if a dialog is open, and the frame shouldn't be drawn.
+*/
+boolean I_RunNativeDialog(void);
+
 /** \brief Put data in system clipboard
 */
 INT32 I_ClipboardCopy(const char *data, size_t size);

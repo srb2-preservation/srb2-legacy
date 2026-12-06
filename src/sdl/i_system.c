@@ -147,6 +147,7 @@ typedef LPVOID (WINAPI *p_MapViewOfFile) (HANDLE, DWORD, DWORD, DWORD, SIZE_T);
 #ifdef __APPLE__
 #if TARGET_OS_OSX
 #include "macosx/mac_resources.h"
+#include "macosx/mac_dialog.h"
 #elif TARGET_OS_IPHONE
 #include "ios/ios_resources.h"
 #endif
@@ -2904,8 +2905,9 @@ void I_OpenAddonFilePicker(const char *defaultpath)
 		{"All files", "*"},
 	};
 
-#ifndef MOBILE_PLATFORM
+#if !defined (MOBILE_PLATFORM) && !defined (__APPLE__)
 	// Leave fullscreen so the native dialog is visible; I_PollAddonFilePicker restores it.
+	// macOS shows the dialog as a sheet on the fullscreen window, so it doesn't need this.
 	addonpicker_wasfullscreen = (window != NULL && (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0);
 	if (addonpicker_wasfullscreen)
 		SDL_SetWindowFullscreen(window, false);
@@ -2951,6 +2953,29 @@ const char *I_PollAddonFilePicker(void)
 #endif
 
 	return got ? addonpicker_out : NULL;
+}
+
+boolean I_RunNativeDialog(void)
+{
+#if defined (__APPLE__) && !defined (MOBILE_PLATFORM)
+	// The dialog is a sheet that runs on our main thread, and drawing the game starves it.
+	Uint64 end;
+
+	if (!window || !OSX_WindowHasSheet(SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, NULL)))
+		return false;
+
+	// Keep this shorter than a tic, so the game (and netgames) can go on.
+	end = SDL_GetTicks() + 10;
+	do
+	{
+		SDL_PumpEvents();
+		SDL_Delay(1);
+	} while (SDL_GetTicks() < end);
+
+	return true;
+#else
+	return false;
+#endif
 }
 
 // note CPUAFFINITY code used to reside here

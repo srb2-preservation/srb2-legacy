@@ -787,7 +787,7 @@ static void D_RunFrame(void)
 			rendertimefrac_unpaused = FRACUNIT;
 		}
 
-		if (interp || doDisplay)
+		if (!I_RunNativeDialog() && (interp || doDisplay))
 		{
 			D_Display();
 		}

@@ -1636,6 +1636,11 @@ const char *I_PollAddonFilePicker(void)
 	return NULL;
 }
 
+boolean I_RunNativeDialog(void)
+{
+	return false;
+}
+
 INT32 I_ClipboardCopy(const char *data, size_t size)
 {
 	(void)data;

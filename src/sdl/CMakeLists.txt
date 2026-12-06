@@ -118,6 +118,8 @@ if(${SDL3_FOUND})
 		target_sources(SRB2 PRIVATE
 			macosx/mac_resources.c
 			macosx/mac_resources.h
+			macosx/mac_dialog.c
+			macosx/mac_dialog.h
 		)
 	endif()
 
