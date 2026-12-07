@@ -2970,15 +2970,23 @@ const char *I_PollAddonFilePicker(void)
 	return picked ? picked->path : NULL;
 }
 
-boolean I_RunNativeDialog(void)
+boolean I_NativeDialogOpen(void)
 {
 #if defined (__APPLE__) && !defined (MOBILE_PLATFORM)
-	// The dialog is a sheet that runs on our main thread, and drawing the game starves it.
+	return window && OSX_WindowHasSheet(SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, NULL));
+#else
+	return false;
+#endif
+}
+
+boolean I_RunNativeDialog(void)
+{
 	Uint64 end;
 
-	if (!window || !OSX_WindowHasSheet(SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, NULL)))
+	if (!I_NativeDialogOpen())
 		return false;
 
+	// The dialog runs on our main thread, and drawing the game starves it.
 	// Keep this shorter than a tic, so the game (and netgames) can go on.
 	end = SDL_GetTicks() + 10;
 	do
@@ -2987,10 +2995,11 @@ boolean I_RunNativeDialog(void)
 		SDL_Delay(1);
 	} while (SDL_GetTicks() < end);
 
+	// What's typed in the dialog isn't for the game, not even the key that closes it.
+	SDL_FlushEvent(SDL_EVENT_KEY_DOWN);
+	SDL_FlushEvent(SDL_EVENT_TEXT_INPUT);
+
 	return true;
-#else
-	return false;
-#endif
 }
 
 // note CPUAFFINITY code used to reside here

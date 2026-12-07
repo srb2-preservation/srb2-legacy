@@ -756,6 +756,7 @@ static void Impl_ReclaimWindow(void)
 void I_GetEvent(void)
 {
 	SDL_Event evt;
+	boolean dialogopen;
 	// We only want the first motion event,
 	// otherwise we'll end up catching the warp back to center.
 	//int mouseMotionOnce = 0;
@@ -766,9 +767,14 @@ void I_GetEvent(void)
 	}
 
 	mousemovex = mousemovey = 0.0f;
+	dialogopen = I_NativeDialogOpen();
 
 	while (SDL_PollEvent(&evt))
 	{
+		// SDL also sends what's typed in a native dialog.
+		if (dialogopen && (evt.type == SDL_EVENT_KEY_DOWN || evt.type == SDL_EVENT_TEXT_INPUT))
+			continue;
+
 		switch (evt.type)
 		{
 			case SDL_EVENT_WINDOW_MOUSE_ENTER:

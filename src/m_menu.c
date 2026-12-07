@@ -3264,14 +3264,13 @@ void M_Ticker(void)
 	else if (!(menuactive && currentMenu == &MessageDef && MessageDef.prevMenu == &MISC_AddonsDef))
 	{
 		const char *picked = I_PollAddonFilePicker();
-		if (picked && menuactive && currentMenu == &MISC_AddonsDef)
+		if (picked)
 		{
 			COM_BufAddText(va("addfile \"%s\"\n", picked));
 			addonpicked = true;
-			refreshdirmenu |= REFRESHDIR_NORMAL;
+			if (menuactive && currentMenu == &MISC_AddonsDef)
+				refreshdirmenu |= REFRESHDIR_NORMAL;
 		}
-		else if (picked) // left the menu, so forget the rest
-			while (I_PollAddonFilePicker());
 	}
 
 	if (--skullAnimCounter <= 0)

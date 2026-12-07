@@ -67,6 +67,9 @@ void I_GetConsoleEvents(void);
 
 void SDLforceUngrabMouse(void);
 
+// Whether a native dialog that runs on our main thread is open.
+boolean I_NativeDialogOpen(void);
+
 // Needed for some WIN32 functions
 extern SDL_Window *window;
 
