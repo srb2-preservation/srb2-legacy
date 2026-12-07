@@ -91,3 +91,17 @@ bool iOS_WindowHasDialog(SDL_Window *window)
 		return GetRootViewController(window).presentedViewController != nil;
 	}
 }
+
+void iOS_DeletePickedFiles(void)
+{
+	@autoreleasepool
+	{
+		NSString *bundleid = NSBundle.mainBundle.bundleIdentifier;
+
+		if (!bundleid)
+			return;
+
+		// This is where the system puts them.
+		[NSFileManager.defaultManager removeItemAtPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[bundleid stringByAppendingString:@"-Inbox"]] error:nil];
+	}
+}

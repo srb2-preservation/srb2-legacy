@@ -9,4 +9,7 @@ void iOS_ShowOpenFileDialog(SDL_DialogFileCallback callback, void *userdata, SDL
 // Whether a view, such as the file dialog, is open on top of the window.
 bool iOS_WindowHasDialog(SDL_Window *window);
 
+// Deletes the copies of the files picked the last time the game ran.
+void iOS_DeletePickedFiles(void);
+
 #endif

@@ -1730,6 +1730,9 @@ INT32 I_StartupSystem(void)
 	SDL_SetAppMetadata("SRB2 Legacy", VERSIONSTRING, NULL);
 	if (!SDL_Init(0))
 		I_Error("SRB2: SDL System Error: %s", SDL_GetError()); //Alam: Oh no....
+#if TARGET_OS_IPHONE
+	iOS_DeletePickedFiles();
+#endif
 #ifndef NOMUMBLE
 	I_SetupMumble();
 #endif
