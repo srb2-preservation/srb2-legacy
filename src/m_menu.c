@@ -5581,8 +5581,10 @@ static void M_DrawAddons(void)
 	if (modifiedgame)
 		V_DrawSmallScaledPatch(x, y + 4, 0, addonsp[NUM_EXT+2]);
 
+#ifndef __EMSCRIPTEN__ // SDL has no file picker there
 	// Hint for the spin-key file picker, in the strip below the search box
 	V_DrawString(currentMenu->x - 18, BASEVIDHEIGHT-8, 0, "\x80[\x82SPIN\x80] = File Picker");
+#endif
 }
 
 static void M_AddonExec(INT32 ch)
@@ -5636,6 +5638,7 @@ static void M_HandleAddons(INT32 choice)
 {
 	boolean exitmenu = false; // exit to previous menu
 
+#ifndef __EMSCRIPTEN__
 	// Spin (gc_use) opens the native file picker; it takes priority over search typing.
 	if (choice && (choice == gamecontrol[gc_use][0] || choice == gamecontrol[gc_use][1]))
 	{
@@ -5643,6 +5646,7 @@ static void M_HandleAddons(INT32 choice)
 		I_OpenAddonFilePicker(menupath);
 		return;
 	}
+#endif
 
 	if (M_ChangeStringAddons(choice))
 	{
