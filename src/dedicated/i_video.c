@@ -46,6 +46,10 @@ void I_UpdateMouseGrab(void)
 {
 }
 
+void I_SetBorderlessWindow(void)
+{
+}
+
 void I_GetEvent(void)
 {
 }

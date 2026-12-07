@@ -1175,7 +1175,11 @@ void I_Sleep(UINT32 ms)
 		.tv_nsec = ms % 1000 * 1000000,
 	};
 	int status;
+#ifdef __APPLE__ // no clock_nanosleep
+	do status = nanosleep(&ts, &ts) ? errno : 0;
+#else
 	do status = clock_nanosleep(CLOCK_MONOTONIC, 0, &ts, &ts);
+#endif
 	while (status == EINTR);
 #elif defined (_WIN32)
 	Sleep(ms);
