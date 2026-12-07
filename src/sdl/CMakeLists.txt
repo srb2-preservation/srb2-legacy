@@ -127,7 +127,10 @@ if(${SDL3_FOUND})
 		target_sources(SRB2 PRIVATE
 			ios/ios_resources.c
 			ios/ios_resources.h
+			ios/ios_dialog.m
+			ios/ios_dialog.h
 		)
+		set_source_files_properties(ios/ios_dialog.m PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 	endif()
 
 	if(${CMAKE_SYSTEM} MATCHES "Windows")
@@ -176,6 +179,7 @@ if(${SDL3_FOUND})
 			UIKit Foundation CoreFoundation CoreGraphics QuartzCore
 			CoreAudio AudioToolbox AVFoundation CoreMotion
 			GameController CoreHaptics CoreBluetooth Metal OpenGLES
+			UniformTypeIdentifiers # file picker
 			CoreMedia CoreVideo # SDL3 camera and Metal renderer
 		)
 		foreach(fwname ${SRB2_IOS_FRAMEWORKS})

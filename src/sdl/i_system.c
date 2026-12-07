@@ -150,6 +150,7 @@ typedef LPVOID (WINAPI *p_MapViewOfFile) (HANDLE, DWORD, DWORD, DWORD, SIZE_T);
 #include "macosx/mac_dialog.h"
 #elif TARGET_OS_IPHONE
 #include "ios/ios_resources.h"
+#include "ios/ios_dialog.h"
 #endif
 #endif
 
@@ -2916,6 +2917,9 @@ static void SDLCALL AddonFilePickerCallback(void *userdata, const char * const *
 
 void I_OpenAddonFilePicker(const char *defaultpath)
 {
+#if TARGET_OS_IPHONE
+	iOS_ShowOpenFileDialog(AddonFilePickerCallback, NULL, window, defaultpath, true);
+#else
 	static const SDL_DialogFileFilter filters[] = {
 		{"Addon files", "wad;pk3;soc;lua;cfg;kart"},
 		{"All files", "*"},
@@ -2931,6 +2935,7 @@ void I_OpenAddonFilePicker(const char *defaultpath)
 
 	SDL_ShowOpenFileDialog(AddonFilePickerCallback, NULL, window,
 		filters, (int)(sizeof(filters) / sizeof(filters[0])), defaultpath, true);
+#endif
 }
 
 const char *I_PollAddonFilePicker(void)
@@ -2972,7 +2977,9 @@ const char *I_PollAddonFilePicker(void)
 
 boolean I_NativeDialogOpen(void)
 {
-#if defined (__APPLE__) && !defined (MOBILE_PLATFORM)
+#if TARGET_OS_IPHONE
+	return iOS_WindowHasDialog(window);
+#elif defined (__APPLE__)
 	return window && OSX_WindowHasSheet(SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, NULL));
 #else
 	return false;
