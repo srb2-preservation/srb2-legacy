@@ -1671,7 +1671,7 @@ static menuitem_t OP_LegacyCreditsMenu[] =
 	{IT_HEADER|IT_STRING, NULL, "Contributors:",              NULL, NULL, 0},
 	{IT_STRING, NULL,           "PAS",                        NULL, NULL, 10},
 	{IT_STRING, NULL,           "chromaticpipe",              NULL, NULL, 20},
-	{IT_STRING, NULL,           "xdf",                        NULL, NULL, 30}, // Marathon mode
+	{IT_STRING, NULL,           "Alice20st",                  NULL, NULL, 30}, // Marathon mode
 	{IT_STRING, NULL,           "Hanicef",                    NULL, NULL, 40},
 	{IT_STRING, NULL,           "Lugent",                     NULL, NULL, 50},
 	{IT_STRING, NULL,           "tempowad",                   NULL, NULL, 60},
