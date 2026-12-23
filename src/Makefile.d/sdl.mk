@@ -15,6 +15,8 @@ opts+=-DDIRECTFULLSCREEN -DHAVE_SDL
 
 ifdef MACOS
 sources+=$(call List,sdl/macosx/Sourcefile)
+opts+=-DHAVE_TOUCHBAR
+libs+=-framework Cocoa
 endif
 
 ifndef NOHW

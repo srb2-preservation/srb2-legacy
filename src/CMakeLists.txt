@@ -469,6 +469,9 @@ else()
 endif()
 
 if(${CMAKE_SYSTEM} MATCHES Darwin AND NOT ${SRB2_CONFIG_DEDICATED})
+	# only works from the directory that declares the target
+	set_source_files_properties(sdl/macosx/mac_touchbar.m PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+
 	if(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
 		set(SRB2_MACOS_ICON_DEPLOYMENT_TARGET "11.0")
 	else()

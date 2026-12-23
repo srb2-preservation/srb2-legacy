@@ -206,8 +206,8 @@ sources+=\
 	$(call List,Sourcefile)\
 	$(call List,blua/Sourcefile)\
 
-depends:=$(basename $(filter %.c %.s,$(sources)))
-objects:=$(basename $(filter %.c %.s %.nas,$(sources)))
+depends:=$(basename $(filter %.c %.m %.s,$(sources)))
+objects:=$(basename $(filter %.c %.m %.s %.nas,$(sources)))
 
 depends:=$(depends:%=$(depdir)/%.d)
 
@@ -395,6 +395,7 @@ endif
 endef
 
 $(eval $(call _recipe,c))
+$(eval $(call _recipe,m,-fobjc-arc))
 $(eval $(call _recipe,s,$(asflags)))
 
 # compiling recipe template
@@ -408,6 +409,7 @@ $(objdir)/%.$(1) : %.$(2) | $$$$(@D)/.
 endef
 
 $(eval $(call _recipe,o,c,$(cc) -c -o $$@ $$<))
+$(eval $(call _recipe,o,m,$(cc) -fobjc-arc -c -o $$@ $$<))
 $(eval $(call _recipe,o,s,$(cc) $(asflags) -c -o $$@ $$<))
 $(eval $(call _recipe,res,rc,$(windres) -i $$< -o $$@))
 

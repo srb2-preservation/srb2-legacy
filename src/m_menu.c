@@ -58,6 +58,7 @@
 
 #include "d_net.h"
 #include "mserv.h"
+#include "sdl/macosx/mac_touchbar.h"
 #include "m_misc.h"
 #include "m_anigif.h"
 #include "byteptr.h"
@@ -251,7 +252,6 @@ static void M_Statistics(INT32 choice);
 static void M_ReplayTimeAttack(INT32 choice);
 static void M_ChooseTimeAttack(INT32 choice);
 static void M_ChooseNightsAttack(INT32 choice);
-static void M_ModeAttackRetry(INT32 choice);
 static void M_ModeAttackEndGame(INT32 choice);
 static void M_SetGuestReplay(INT32 choice);
 static void M_ChoosePlayer(INT32 choice);
@@ -1660,10 +1660,17 @@ static menuitem_t OP_LegacyOptionsMenu[] =
 
 	{IT_HEADER|IT_STRING, NULL, "System", NULL,  NULL, 50},
 	{IT_CVAR|IT_STRING,   NULL, "Window Shaking", NULL, &cv_quakelive, 60},
+#ifdef HAVE_TOUCHBAR
+	{IT_CVAR|IT_STRING,   NULL, "Touch Bar", NULL, &cv_touchbar, 70},
+#define ABOUT_Y 80
+#else
+#define ABOUT_Y 70
+#endif
 
-	{IT_HEADER|IT_STRING,  NULL, "About", NULL, NULL, 70},
-	{IT_SUBMENU|IT_STRING, NULL, "Credits", NULL, &OP_LegacyCreditsDef, 80},
-	{IT_STRING|IT_CALL, NULL, "Report an Issue", "If you found a problem with SRB2 Legacy or have a suggestion, here is where to go.", M_LegacyReportIssue, 90},
+	{IT_HEADER|IT_STRING,  NULL, "About", NULL, NULL, ABOUT_Y},
+	{IT_SUBMENU|IT_STRING, NULL, "Credits", NULL, &OP_LegacyCreditsDef, ABOUT_Y+10},
+	{IT_STRING|IT_CALL, NULL, "Report an Issue", "If you found a problem with SRB2 Legacy or have a suggestion, here is where to go.", M_LegacyReportIssue, ABOUT_Y+20},
+#undef ABOUT_Y
 };
 
 static menuitem_t OP_LegacyCreditsMenu[] =
@@ -7906,7 +7913,7 @@ static void M_SetGuestReplay(INT32 choice)
 		which(0);
 }
 
-static void M_ModeAttackRetry(INT32 choice)
+void M_ModeAttackRetry(INT32 choice)
 {
 	(void)choice;
 	G_CheckDemoStatus(); // Cancel recording

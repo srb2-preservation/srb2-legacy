@@ -38,6 +38,8 @@
 #include "lua_hook.h" // IntermissionThinker hook
 #include "lua_hudlib_drawlist.h"
 
+#include "sdl/macosx/mac_touchbar.h"
+
 #ifdef HWRENDER
 #include "hardware/hw_main.h"
 #endif
@@ -213,34 +215,37 @@ void Y_IntermissionDrawer(void)
 	{
 		INT32 bonusy;
 
-		// draw score
-		V_DrawScaledPatch(hudinfo[HUD_SCORE].x, hudinfo[HUD_SCORE].y, hudinfo[HUD_SCORE].flags, sboscore);
-
-		if (cv_scorepos.value == 1)
-			V_DrawTallNum(hudinfo[HUD_SCORENUMMODERN].x, hudinfo[HUD_SCORENUMMODERN].y, hudinfo[HUD_SCORENUMMODERN].flags, data.coop.score);
-		else
-			V_DrawTallNum(hudinfo[HUD_SCORENUM].x, hudinfo[HUD_SCORENUM].y, hudinfo[HUD_SCORENUM].flags, data.coop.score);
-
-		// draw time
-		V_DrawScaledPatch(hudinfo[HUD_TIME].x, hudinfo[HUD_TIME].y, hudinfo[HUD_TIME].flags, sbotime);
-
-		if (cv_timetic.value == 3)
-			V_DrawTallNum(hudinfo[HUD_SECONDS].x, hudinfo[HUD_SECONDS].y, hudinfo[HUD_SECONDS].flags, data.coop.tics);
-		else
+		if (!OSX_TouchBarShowsTally(data.coop.score, data.coop.tics))
 		{
-			INT32 seconds = G_TicsToSeconds(data.coop.tics);
-			INT32 minutes = G_TicsToMinutes(data.coop.tics, true);
-			INT32 centiseconds  = G_TicsToCentiseconds(data.coop.tics);
+			// draw score
+			V_DrawScaledPatch(hudinfo[HUD_SCORE].x, hudinfo[HUD_SCORE].y, hudinfo[HUD_SCORE].flags, sboscore);
 
-			V_DrawTallNum(hudinfo[HUD_MINUTES].x, hudinfo[HUD_MINUTES].y, hudinfo[HUD_MINUTES].flags, minutes); // Minutes
-			V_DrawScaledPatch(hudinfo[HUD_TIMECOLON].x, hudinfo[HUD_TIMECOLON].y, hudinfo[HUD_TIMECOLON].flags, sbocolon); // Colon
-			V_DrawPaddedTallNum(hudinfo[HUD_SECONDS].x, hudinfo[HUD_SECONDS].y, hudinfo[HUD_SECONDS].flags, seconds, 2); // Seconds
+			if (cv_scorepos.value == 1)
+				V_DrawTallNum(hudinfo[HUD_SCORENUMMODERN].x, hudinfo[HUD_SCORENUMMODERN].y, hudinfo[HUD_SCORENUMMODERN].flags, data.coop.score);
+			else
+				V_DrawTallNum(hudinfo[HUD_SCORENUM].x, hudinfo[HUD_SCORENUM].y, hudinfo[HUD_SCORENUM].flags, data.coop.score);
 
-			// we should show centiseconds on the intermission screen too, if the conditions are right.
-			if (cv_timetic.value == 1 || cv_timetic.value == 2 || modeattacking)
+			// draw time
+			V_DrawScaledPatch(hudinfo[HUD_TIME].x, hudinfo[HUD_TIME].y, hudinfo[HUD_TIME].flags, sbotime);
+
+			if (cv_timetic.value == 3)
+				V_DrawTallNum(hudinfo[HUD_SECONDS].x, hudinfo[HUD_SECONDS].y, hudinfo[HUD_SECONDS].flags, data.coop.tics);
+			else
 			{
-				V_DrawScaledPatch(hudinfo[HUD_TIMETICCOLON].x, hudinfo[HUD_TIMETICCOLON].y, hudinfo[HUD_TIMETICCOLON].flags, sboperiod); // Period
-				V_DrawPaddedTallNum(hudinfo[HUD_TICS].x, hudinfo[HUD_TICS].y, hudinfo[HUD_TICS].flags, centiseconds, 2); // Centiseconds
+				INT32 seconds = G_TicsToSeconds(data.coop.tics);
+				INT32 minutes = G_TicsToMinutes(data.coop.tics, true);
+				INT32 centiseconds  = G_TicsToCentiseconds(data.coop.tics);
+
+				V_DrawTallNum(hudinfo[HUD_MINUTES].x, hudinfo[HUD_MINUTES].y, hudinfo[HUD_MINUTES].flags, minutes); // Minutes
+				V_DrawScaledPatch(hudinfo[HUD_TIMECOLON].x, hudinfo[HUD_TIMECOLON].y, hudinfo[HUD_TIMECOLON].flags, sbocolon); // Colon
+				V_DrawPaddedTallNum(hudinfo[HUD_SECONDS].x, hudinfo[HUD_SECONDS].y, hudinfo[HUD_SECONDS].flags, seconds, 2); // Seconds
+
+				// we should show centiseconds on the intermission screen too, if the conditions are right.
+				if (cv_timetic.value == 1 || cv_timetic.value == 2 || modeattacking)
+				{
+					V_DrawScaledPatch(hudinfo[HUD_TIMETICCOLON].x, hudinfo[HUD_TIMETICCOLON].y, hudinfo[HUD_TIMETICCOLON].flags, sboperiod); // Period
+					V_DrawPaddedTallNum(hudinfo[HUD_TICS].x, hudinfo[HUD_TICS].y, hudinfo[HUD_TICS].flags, centiseconds, 2); // Centiseconds
+				}
 			}
 		}
 

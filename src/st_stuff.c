@@ -44,6 +44,8 @@
 #include "lua_hud.h"
 #include "lua_hudlib_drawlist.h"
 
+#include "sdl/macosx/mac_touchbar.h"
+
 UINT16 objectsdrawn = 0;
 
 //
@@ -1280,7 +1282,7 @@ static void ST_drawNiGHTSHUD(void)
 	}
 
 	// Drill meter
-	if (LUA_HudEnabled(hud_nightsdrill) && stplyr->pflags & PF_NIGHTSMODE)
+	if (LUA_HudEnabled(hud_nightsdrill) && !OSX_TouchBarShowsHUD() && stplyr->pflags & PF_NIGHTSMODE)
 	{
 		INT32 locx, locy;
 		INT32 dfill;
@@ -1345,13 +1347,16 @@ static void ST_drawNiGHTSHUD(void)
 
 	if (gametype == GT_RACE || gametype == GT_COMPETITION)
 	{
-		ST_drawScore();
-		ST_drawTime();
+		if (!OSX_TouchBarShowsHUD())
+		{
+			ST_drawScore();
+			ST_drawTime();
+		}
 		return;
 	}
 
 	// Begin drawing brackets/chip display
-	if (LUA_HudEnabled(hud_nightsrings))
+	if (LUA_HudEnabled(hud_nightsrings) && !OSX_TouchBarShowsHUD())
 	{
 		ST_DrawOverlayPatch(SCX(16), SCY(8), nbracket);
 		if (G_IsSpecialStage(gamemap))
@@ -1443,13 +1448,13 @@ static void ST_drawNiGHTSHUD(void)
 	}
 
 	// Score
-	if (!stplyr->exiting && LUA_HudEnabled(hud_nightsscore))
+	if (!stplyr->exiting && LUA_HudEnabled(hud_nightsscore) && !OSX_TouchBarShowsHUD())
 	{
 		ST_DrawNightsOverlayNum(304, STRINGY(16), SPLITFLAGS(V_SNAPTOTOP)|V_SNAPTORIGHT, stplyr->marescore, nightsnum, SKINCOLOR_STEELBLUE);
 	}
 
 	// TODO give this its own section for Lua
-	if (!stplyr->exiting && LUA_HudEnabled(hud_nightsscore))
+	if (!stplyr->exiting && LUA_HudEnabled(hud_nightsscore) && !OSX_TouchBarShowsHUD())
 	{
 		if (modeattacking == ATTACKING_NIGHTS)
 		{
@@ -1507,7 +1512,9 @@ static void ST_drawNiGHTSHUD(void)
 		else
 			numbersize = 48/2;
 
-		if (realnightstime < 10)
+		if (OSX_TouchBarShowsHUD())
+			; // it's there instead
+		else if (realnightstime < 10)
 			ST_DrawNightsOverlayNum(160 + numbersize, STRINGY(12), SPLITFLAGS(V_SNAPTOTOP), realnightstime,
 				nightsnum, SKINCOLOR_RED);
 		else
@@ -1960,7 +1967,7 @@ static void ST_overlayDrawer(void)
 	{
 		if (maptol & TOL_NIGHTS)
 			ST_drawNiGHTSHUD();
-		else
+		else if (!OSX_TouchBarShowsHUD())
 		{
 			if (LUA_HudEnabled(hud_score))
 				ST_drawScore();

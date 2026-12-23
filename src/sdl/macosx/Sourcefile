@@ -1,2 +1,3 @@
 mac_resources.c
 mac_dialog.c
+mac_touchbar.m

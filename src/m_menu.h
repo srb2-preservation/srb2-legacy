@@ -174,6 +174,9 @@ typedef struct menu_s
 void M_SetupNextMenu(menu_t *menudef);
 void M_ClearMenus(boolean callexitmenufunc);
 
+// Restarts the current record attack or NiGHTS mode run.
+void M_ModeAttackRetry(INT32 choice);
+
 // Maybe this goes here????? Who knows.
 boolean M_MouseNeeded(void);
 

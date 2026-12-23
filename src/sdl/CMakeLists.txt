@@ -120,7 +120,10 @@ if(${SDL3_FOUND})
 			macosx/mac_resources.h
 			macosx/mac_dialog.c
 			macosx/mac_dialog.h
+			macosx/mac_touchbar.m
+			macosx/mac_touchbar.h
 		)
+		target_compile_definitions(SRB2 PRIVATE -DHAVE_TOUCHBAR)
 	endif()
 
 	if(${CMAKE_SYSTEM} MATCHES "iOS")
@@ -151,6 +154,7 @@ if(${SDL3_FOUND})
 		find_library(CORE_FOUNDATION_LIBRARY "CoreFoundation")
 		target_link_libraries(SRB2 PRIVATE
 			${CORE_FOUNDATION_LIBRARY}
+			"-framework Cocoa" # Touch Bar
 		)
 		set_target_properties(SRB2 PROPERTIES OUTPUT_NAME "${CPACK_PACKAGE_DESCRIPTION_SUMMARY}")
 		set_target_properties(SRB2 PROPERTIES

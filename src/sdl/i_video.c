@@ -62,6 +62,7 @@
 #include "../r_main.h"
 #include "../lua_hook.h"
 #include "sdlmain.h"
+#include "macosx/mac_touchbar.h"
 #ifdef HWRENDER
 #include "../hardware/hw_main.h"
 #include "../hardware/hw_drv.h"
@@ -1654,6 +1655,9 @@ void I_StartupGraphics(void)
 #endif
 	CV_RegisterVar (&cv_stretch);
 	CV_RegisterVar (&cv_alwaysgrabmouse);
+#ifdef HAVE_TOUCHBAR
+	OSX_InitTouchBar();
+#endif
 	disable_mouse = M_CheckParm("-nomouse");
 	disable_fullscreen = M_CheckParm("-win") ? 1 : 0;
 
